@@ -1,1 +1,49 @@
-# Bike_Rent
+# BikeRent - Gestão de Aluguer de Bicicletas
+
+## Identificação do projeto
+
+- Instituição: ESTGV - Instituto Politécnico de Viseu
+- Curso: Engenharia Informática
+- Unidade Curricular: Algoritmos e Programação
+- Ano letivo: 2026/2027
+- Linguagem de programação: C
+
+## Descrição
+
+Este projeto consiste no desenvolvimento de uma aplicação 
+para gerir uma loja de aluguer de bicicletas.
+
+A aplicação permite gerir bicicletas, registar alugueres e 
+devoluções, calcular valores a pagar, gerir manutenções e 
+consultar informações sobre os alugueres realizados.
+
+## Elementos do grupo
+
+### Elemento 1
+- Nome: Salvador Silva Lopes
+- Número mecanográfico: 30187809
+- Gmail: salvador2008lopes@gmail.com
+
+### Elemento 2
+- Nome: Alexandre José Leandro Santos
+- Número mecanográfico: 35078
+- Gmail: alexxjls17@gmail.com
+
+### Elemento 3
+- Nome: Nicolas
+- Número mecanográfico:
+- Gmail:
+
+## Parâmetros do grupo
+
+- NN:
+- CAPACIDADE_MAX:
+- LIMIAR_DIARIO:
+- DESCONTO_LONGA_DURACAO:
+
+## Tecnologias utilizadas
+
+- Linguagem C
+- Ficheiros de texto
+- Ficheiros binários
+- Memória dinâmica
