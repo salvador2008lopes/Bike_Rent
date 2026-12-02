@@ -30,9 +30,9 @@ consultar informações sobre os alugueres realizados.
 - Gmail: alexxjls17@gmail.com
 
 ### Elemento 3
-- Nome: Nicolas
-- Número mecanográfico:
-- Gmail:
+- Nome: Nicolas Lima Inácio
+- Número mecanográfico: 28495
+- Gmail: Nicolaslimainacio@hotmail.com
 
 ## Parâmetros do grupo
 
@@ -47,3 +47,4 @@ consultar informações sobre os alugueres realizados.
 - Ficheiros de texto
 - Ficheiros binários
 - Memória dinâmica
+
