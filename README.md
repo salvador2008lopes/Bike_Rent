@@ -48,3 +48,4 @@ consultar informações sobre os alugueres realizados.
 - Ficheiros binários
 - Memória dinâmica
 
+teste 
