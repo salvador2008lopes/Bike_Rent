@@ -21,7 +21,7 @@ consultar informações sobre os alugueres realizados.
 
 ### Elemento 1
 - Nome: Salvador Silva Lopes
-- Número mecanográfico: 30187809
+- Número mecanográfico: 35080
 - Gmail: salvador2008lopes@gmail.com
 
 ### Elemento 2
@@ -36,10 +36,10 @@ consultar informações sobre os alugueres realizados.
 
 ## Parâmetros do grupo
 
-- NN:
-- CAPACIDADE_MAX:
-- LIMIAR_DIARIO:
-- DESCONTO_LONGA_DURACAO:
+- NN: 84
+- CAPACIDADE_MAX: 70
+- LIMIAR_DIARIO: 6 horas
+- DESCONTO_LONGA_DURACAO: 5%
 
 ## Tecnologias utilizadas
 
