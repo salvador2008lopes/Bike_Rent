@@ -1,0 +1,6 @@
+# Configuracao local do VS Code (caminhos especificos de cada PC)
+.vscode/
+
+# Executaveis e ficheiros objeto gerados pela compilacao
+*.exe
+*.o
