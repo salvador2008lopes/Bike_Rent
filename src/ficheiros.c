@@ -1,0 +1,1 @@
+//(ler txt, gravar/ler binários)
