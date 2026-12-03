@@ -1,0 +1,11 @@
+Capacidade_MAX = 70
+LIMIAR_DIARIO (horas) =  6 
+DESCONTO_LONGA_DURACAO (%) = 5 
+
+
+O que isto significa na prática
+Frota: no máximo 70 bicicletas. Se o ficheiro de instalação tiver mais, a aplicação tem de recusar o excesso.
+Regra de preços com estes valores (H = horas arredondadas por excesso):
+H < 6: valor = precoHora × H. Se H ≥ 4 (ou seja, H = 4 ou 5), aplica-se ainda 5 % de desconto.
+H ≥ 6: valor = precoDia × D, com D = H / 24 arredondado por excesso (6h a 24h = 1 dia, 25h a 48h = 2 dias, etc.).
+
