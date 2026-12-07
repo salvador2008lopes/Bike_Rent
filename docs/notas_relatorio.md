@@ -38,6 +38,15 @@ Os valores estão definidos como constantes em `include/constantes.h` (nenhum n�
 - Uma linha com id ≤ 0, tipo desconhecido ou estado diferente de D/A/M é ignorada, com um aviso que indica o número da linha.
 - No tarifário, os preços têm de ser > 0 e todos os 4 tipos têm de ter preço. Se faltar algum, a instalação falha.
 
+### Persistência em ficheiros binários (funcionalidade 3)
+- Ficheiros: `dados/bicicletas.bin` e `dados/tarifario.bin`.
+- `bicicletas.bin`: primeiro um `int` com o número de bicicletas, depois o vetor de `Bicicleta`. Assim a leitura sabe quantas ler e valida o número (0 a CAPACIDADE_MAX) antes de ler.
+- `tarifario.bin`: só o vetor de `NUM_TIPOS` tarifas (tamanho fixo, não precisa de contador).
+- Ao arrancar: se **os dois** binários existirem e forem válidos, usa-os. Se faltar algum ou estiver corrompido, faz a instalação a partir dos .txt. Decisão: carregar só um deles podia misturar dados de sessões diferentes.
+- Logo após a instalação gravam-se os binários ("guardar após a 1.ª utilização"), e a frota volta a ser gravada ao sair.
+- Testado: 1.ª execução instala e cria os .bin; 2.ª carrega dos .bin; .bin truncado é detetado como corrompido e o programa reinstala; uma alteração feita no .bin (bicicleta 1 de D para M) aparece na sessão seguinte (35 D / 22 A / 13 M).
+- Atenção: se a `struct Bicicleta` mudar (ex.: motivo de manutenção na funcionalidade 9), os .bin antigos deixam de ser compatíveis e têm de ser apagados.
+
 ### Memória dinâmica
 - A frota é um vetor criado com `malloc(CAPACIDADE_MAX * sizeof(Bicicleta))` e é libertado com `free` no fim.
 
@@ -71,7 +80,7 @@ A fazer: `struct Aluguer`. Pode ser preciso acrescentar o motivo de manutenção
 |---|---|---|
 | 1 | Ler frota do .txt, validar CAPACIDADE_MAX | Feito e testado (70 carregadas, 30 ignoradas: 36 D / 22 A / 12 M) |
 | 2 | Ler tarifário do .txt | Feito e testado |
-| 3 | Carregar binários da sessão anterior | Por fazer |
+| 3 | Carregar binários da sessão anterior | Feito e testado (frota + tarifário; alugueres quando existir a funcionalidade 5) |
 | 4 | Contagens no menu principal | Função `contarPorEstado` feita; falta o menu |
 | 5 | Levantamento | Por fazer |
 | 6 | Devolução + cálculo do valor | Por fazer |
@@ -85,7 +94,7 @@ A fazer: `struct Aluguer`. Pode ser preciso acrescentar o motivo de manutenção
 | 14 | Tipo mais alugado num intervalo | Por fazer |
 | 15 | Duração média (geral e por tipo) | Por fazer |
 | 16 | Gravar listagem em .txt | Por fazer |
-| 17 | Gravar binários ao sair | Por fazer |
+| 17 | Gravar binários ao sair | Parcial: a frota é gravada ao sair; falta "gravar quando solicitado" (menu) e alugueres |
 
 ## 6. Casos de teste para a regra de preços (usar na funcionalidade 6)
 
@@ -106,9 +115,11 @@ H = horas arredondadas por excesso; LIMIAR = 6; desconto = 5 % se 4 ≤ H < 6.
 Na pasta GR84:
 
 ```
-"C:\Program Files\CodeBlocks\MinGW\bin\gcc.exe" -Wall src/*.c -o bikerent.exe
-bikerent.exe
+gcc -Wall src/*.c -o bikerent.exe
+.\bikerent.exe
 ```
+
+(gcc do MSYS2.) Para voltar a fazer a instalação a partir dos .txt, apagar `dados/*.bin`.
 
 O programa tem de ser executado a partir da pasta GR84, porque os caminhos `dados/...` são relativos.
 

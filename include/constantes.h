@@ -11,6 +11,10 @@
 #define FICH_BICICLETAS_TXT "dados/Bicicletas_instalacao.txt"
 #define FICH_TARIFARIO_TXT  "dados/Tarifario_instalacao.txt"
 
+/* ---- Ficheiros binarios (persistencia entre sessoes) ---- */
+#define FICH_BICICLETAS_BIN "dados/bicicletas.bin"
+#define FICH_TARIFARIO_BIN  "dados/tarifario.bin"
+
 /* ---- Tipos de bicicleta (indices usados no campo tipo) ---- */
 #define NUM_TIPOS 4
 #define TIPO_BTT 0

@@ -124,3 +124,127 @@ int lerTarifarioTxt(const char *nomeFicheiro, Tarifa tarifario[])
     }
     return 1;
 }
+
+/* ===================== Ficheiros binarios (funcionalidade 3) ===================== */
+
+/* Grava a frota num ficheiro binario.
+   Formato: primeiro o numero de bicicletas (int), depois o vetor de Bicicleta.
+   Devolve 1 se correu bem, 0 se houve erro. */
+int gravarBicicletasBin(const char *nomeFicheiro, Bicicleta frota[], int numBicicletas)
+{
+    FILE *f = NULL;
+    int ok = 1;
+
+    f = fopen(nomeFicheiro, "wb");
+    /* nao foi possivel criar o ficheiro */
+    if (f == NULL) {
+        printf("Erro: nao foi possivel gravar %s\n", nomeFicheiro);
+        return 0;
+    }
+
+    /* fwrite devolve o numero de elementos escritos: se for menor, houve erro */
+    if (fwrite(&numBicicletas, sizeof(int), 1, f) != 1 ||
+        fwrite(frota, sizeof(Bicicleta), numBicicletas, f) != (size_t) numBicicletas) {
+        printf("Erro: falha ao escrever em %s\n", nomeFicheiro);
+        ok = 0;
+    }
+
+    fclose(f);
+    return ok;
+}
+
+/* Le a frota gravada na sessao anterior.
+   Devolve 1 se correu bem; 0 se o ficheiro nao existe ou esta corrompido. */
+int lerBicicletasBin(const char *nomeFicheiro, Bicicleta frota[], int *numBicicletas)
+{
+    FILE *f = NULL;
+    int num = 0;
+    int ok = 1;
+
+    *numBicicletas = 0;
+
+    f = fopen(nomeFicheiro, "rb");
+    /* ficheiro nao existe: e a primeira utilizacao (nao e erro) */
+    if (f == NULL) {
+        return 0;
+    }
+
+    /* le o numero de bicicletas e valida-o antes de ler o vetor */
+    if (fread(&num, sizeof(int), 1, f) != 1 || num < 0 || num > CAPACIDADE_MAX) {
+        ok = 0;
+    }
+    /* le exatamente num bicicletas */
+    else if (fread(frota, sizeof(Bicicleta), num, f) != (size_t) num) {
+        ok = 0;
+    }
+
+    fclose(f);
+
+    /* ficheiro existe mas o conteudo nao e valido */
+    if (!ok) {
+        printf("Aviso: %s esta corrompido.\n", nomeFicheiro);
+        return 0;
+    }
+
+    *numBicicletas = num;
+    return 1;
+}
+
+/* Grava o tarifario (NUM_TIPOS posicoes) num ficheiro binario.
+   Devolve 1 se correu bem, 0 se houve erro. */
+int gravarTarifarioBin(const char *nomeFicheiro, Tarifa tarifario[])
+{
+    FILE *f = NULL;
+    int ok = 1;
+
+    f = fopen(nomeFicheiro, "wb");
+    /* nao foi possivel criar o ficheiro */
+    if (f == NULL) {
+        printf("Erro: nao foi possivel gravar %s\n", nomeFicheiro);
+        return 0;
+    }
+
+    /* o tarifario tem sempre NUM_TIPOS posicoes, nao e preciso gravar o tamanho */
+    if (fwrite(tarifario, sizeof(Tarifa), NUM_TIPOS, f) != NUM_TIPOS) {
+        printf("Erro: falha ao escrever em %s\n", nomeFicheiro);
+        ok = 0;
+    }
+
+    fclose(f);
+    return ok;
+}
+
+/* Le o tarifario gravado na sessao anterior.
+   Devolve 1 se correu bem; 0 se o ficheiro nao existe ou esta corrompido. */
+int lerTarifarioBin(const char *nomeFicheiro, Tarifa tarifario[])
+{
+    FILE *f = NULL;
+    int ok = 1;
+    int i = 0;
+
+    f = fopen(nomeFicheiro, "rb");
+    /* ficheiro nao existe: e a primeira utilizacao (nao e erro) */
+    if (f == NULL) {
+        return 0;
+    }
+
+    /* tem de conseguir ler os NUM_TIPOS precos */
+    if (fread(tarifario, sizeof(Tarifa), NUM_TIPOS, f) != NUM_TIPOS) {
+        ok = 0;
+    }
+    fclose(f);
+
+    /* confirma que todos os precos lidos sao validos (> 0) */
+    for (i = 0; ok && i < NUM_TIPOS; i++) {
+        if (tarifario[i].precoHora <= 0 || tarifario[i].precoDia <= 0) {
+            ok = 0;
+        }
+    }
+
+    /* ficheiro existe mas o conteudo nao e valido */
+    if (!ok) {
+        printf("Aviso: %s esta corrompido.\n", nomeFicheiro);
+        return 0;
+    }
+    return 1;
+}
