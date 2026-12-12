@@ -58,7 +58,7 @@ Os valores estão definidos como constantes em `include/constantes.h` (nenhum n�
 - O número do aluguer é sequencial: o do último aluguer + 1 (o primeiro é 1). Como os alugueres nunca são apagados (os cancelados ficam com estado `X`), o número nunca se repete.
 - A bicicleta só passa a `A` depois de o aluguer ficar guardado na lista; se faltar memória, nada muda.
 - O tipo também fica guardado no aluguer, para as estatísticas (funcionalidades 14 e 15) não dependerem da frota.
-- As bicicletas que já vêm com estado `A` no ficheiro de instalação não traziam aluguer associado (o enunciado não dá esses dados). Decisão: na instalação cria-se um aluguer em curso para cada uma, com início na data/hora da instalação (`criarAlugueresInstalacao`). Assim todas as bicicletas alugadas podem ser devolvidas e aparecem nos alugueres em curso. Por isso, numa instalação nova, os alugueres 1 a 22 são estas bicicletas e o primeiro levantamento feito na loja é o n.º 23.
+- As bicicletas que já vêm com estado `A` no ficheiro de instalação não traziam aluguer associado (o enunciado não dá esses dados). Decisão: na instalação cria-se um aluguer em curso para cada uma, com início na data/hora da instalação (`criarAlugueresEmFalta`). Assim todas as bicicletas alugadas podem ser devolvidas e aparecem nos alugueres em curso. Por isso, numa instalação nova, os alugueres 1 a 22 são estas bicicletas e o primeiro levantamento feito na loja é o n.º 23.
 
 ### Devolução (funcionalidade 6)
 - O utilizador indica o **número da bicicleta** (é o que o cliente entrega ao balcão). O programa verifica que a bicicleta existe e está alugada, e procura o aluguer em curso dessa bicicleta.
@@ -76,8 +76,56 @@ Os valores estão definidos como constantes em `include/constantes.h` (nenhum n�
 
 ### Persistência dos alugueres
 - `dados/alugueres.bin`: um `int` com o número de alugueres, depois o vetor de `Aluguer`. Na leitura reserva-se com `malloc` exatamente esse número.
-- Se o ficheiro não existir (ainda não houve alugueres), a lista começa vazia.
+- Se o ficheiro não existir (ainda não houve alugueres) ou estiver corrompido, a lista começa vazia e as bicicletas alugadas recebem um aluguer novo (ver "Revisão de erros").
+- Se o `bicicletas.bin` ou o `tarifario.bin` estiver corrompido, o programa reinstala a partir dos .txt e o histórico de alugueres anterior perde-se (não faria sentido manter alugueres de bicicletas que podem já não existir).
 - É gravado na instalação e ao sair.
+
+### Consulta de um aluguer (funcionalidade 7)
+- O utilizador indica o **número do aluguer** (o que vem no talão). Antes de perguntar, o programa mostra o intervalo de números existentes (ex.: "n. 1 a 23").
+- Mostra os dados conforme o estado: **em curso** mostra a duração até agora e o valor que pagaria se devolvesse agora (usa as mesmas `horasFaturadas` e `calcularValor` da devolução); **terminado** mostra o fim, a duração, as horas faturadas e o valor pago; **cancelado** mostra o levantamento e valor 0 (preparado para a funcionalidade 8).
+- Testado: aluguer em curso, aluguer terminado (os 7 casos da tabela de preços dão o mesmo valor no talão e na consulta), número inexistente, texto em vez de número, 0 para voltar.
+
+### Revisão de erros (feita antes da funcionalidade 7)
+- **Bicicletas alugadas sem aluguer:** se o `alugueres.bin` faltasse ou estivesse corrompido, as bicicletas `A` ficavam sem aluguer e nunca mais podiam ser devolvidas. Agora, ao arrancar, `criarAlugueresEmFalta` cria um aluguer em curso (início = agora) para cada bicicleta alugada que não tenha nenhum, e avisa o utilizador. A mesma função é usada na instalação.
+- **Números de bicicleta repetidos no .txt:** eram aceites. Agora a linha repetida é ignorada com aviso (cada bicicleta é identificada pelo número).
+- **Ficheiro de bicicletas sem nenhuma válida:** a instalação continuava com a frota vazia. Agora falha com erro.
+- **Binários com valores inválidos:** um `.bin` com o tamanho certo mas conteúdo estragado era aceite. Um tipo fora de 0 a 3 dava depois um acesso fora do vetor `tarifario[tipo]`. Agora cada bicicleta (id, tipo, estado, id repetido) e cada aluguer (número, bicicleta, tipo, estado, ordem dos números) é validado ao carregar.
+- **Linhas muito compridas no teclado:** o resto da linha ficava no buffer e era lido como a resposta seguinte. A função `lerLinha` descarta o resto.
+- **Gravação ao sair:** se falhasse, não havia aviso. Agora avisa.
+- Executáveis do Mac (`bikerent`, `bike_rent`, `bike_rent.dSYM`) tinham ido para o repositório; foram retirados e acrescentados ao `.gitignore`.
+- Testado: `alugueres.bin` apagado (23 alugueres recriados), `alugueres.bin` com estado inválido, `bicicletas.bin` com tipo inválido (reinstala), id repetido no .txt, .txt sem bicicletas, fim da entrada (Ctrl+D) a meio de um menu.
+
+### Datas dos alugueres e alugueres sobrepostos (revisão antes da funcionalidade 8)
+- **Erro encontrado:** a devolução aceitava datas no futuro. Devolvendo hoje a bicicleta 1 com a data de amanhã, ela ficava disponível e podia ser alugada já, o que dava dois alugueres da mesma bicicleta ao mesmo tempo e estragava as estatísticas (funcionalidades 11 a 15).
+- **Correção:** cada bicicleta guarda `desde`, o instante em que ficou no estado atual. Regras:
+  - o levantamento pede a data/hora (Enter = agora). Não pode ser no futuro, e a bicicleta atribuída é a primeira do tipo que já estava disponível nesse instante (`desde` ≤ início);
+  - a devolução não pode ser antes do início nem no futuro; a bicicleta fica disponível desde a devolução;
+  - ao cancelar, a bicicleta fica disponível desde o início do aluguer cancelado (o aluguer não aconteceu);
+  - ao marcar ou reverter uma manutenção, `desde` = agora.
+- As bicicletas que vêm do ficheiro de instalação ficam com `desde = 0` ("desde sempre"), porque não se sabe desde quando estão disponíveis. Assim é possível registar levantamentos com data anterior à instalação, por exemplo para demonstrar a regra de preços sem esperar horas. As que vêm alugadas ficam alugadas desde a instalação.
+- Decisão: poder indicar a data/hora no levantamento serve para registar um aluguer depois de ele ter acontecido e para ter histórico de vários dias para as listagens e estatísticas.
+- Limitação conhecida: depois de um cancelamento a bicicleta fica disponível desde o início do aluguer cancelado, e não desde a devolução anterior (é um limite seguro, só um pouco mais restritivo).
+- Ao arrancar, os alugueres em curso que não batem certo com a frota (bicicleta inexistente, não alugada ou com dois alugueres em curso) são anulados com aviso (`anularAlugueresInconsistentes`). Só acontece se os `.bin` não forem da mesma sessão.
+
+### Cancelamento (funcionalidade 8)
+- Pede o **número do aluguer** (está no talão). Só um aluguer **em curso** pode ser cancelado: um aluguer terminado já foi pago, e um cancelado não se cancela de novo.
+- Mostra o aluguer e pede confirmação (s/n), porque não se pode desfazer.
+- O aluguer **não é apagado**: fica com estado `X`. Assim o número nunca é reutilizado e o histórico fica completo. Os cancelados não contam para a faturação nem para as estatísticas.
+- A bicicleta volta a `D`.
+
+### Manutenção (funcionalidade 9)
+- Submenu: 1 = marcar, 2 = reverter, 0 = voltar.
+- Marcar: só uma bicicleta **disponível** pode ir para manutenção. Uma alugada tem de ser devolvida primeiro (não está na loja). Motivo: `a` avaria, `r` revisão periódica, `o` outro (aceita maiúsculas). O motivo fica guardado na bicicleta (`motivo`) e aparece na listagem.
+- Reverter: mostra primeiro as bicicletas em manutenção (com o motivo) e pede o número; a bicicleta volta a `D` e o motivo a `-`.
+- As bicicletas que já vêm em manutenção no ficheiro de instalação ficam com motivo `o` (outro), porque o ficheiro não indica o motivo.
+
+### Listagem de bicicletas (funcionalidade 10)
+- `LINHAS_POR_PAGINA` = 10 bicicletas por página; com 70 bicicletas são 7 páginas. O título mostra "pagina x de y (a a b de n)".
+- Navegação: `s` seguinte, `a` anterior, `v` voltar. Na primeira página não é aceite `a` e na última não é aceite `s`.
+- As linhas são escritas por `escreverCabecalhoBicicletas` e `escreverBicicleta`, que recebem um `FILE *`. Agora escrevem no ecrã (`stdout`); na funcionalidade 16 as mesmas funções vão escrever num ficheiro .txt, sem repetir código.
+
+### Testes automáticos (funcionalidades 1 a 10)
+- 45 testes de uso com entradas preparadas (tudo o que está nestas notas, incluindo fim da entrada a meio de cada submenu), mais os 7 casos de preço com levantamento e devolução com data. Todos passam com gcc e com clang, sem avisos (`-Wall -Wextra -pedantic -std=c99`), e com o AddressSanitizer (sem acessos fora da memória nem fugas).
 
 ### Memória dinâmica
 - A frota é um vetor criado com `malloc(CAPACIDADE_MAX * sizeof(Bicicleta))` e é libertado com `free` no fim.
@@ -94,9 +142,11 @@ Os valores estão definidos como constantes em `include/constantes.h` (nenhum n�
 
 ```c
 typedef struct {
-    int id;       /* numero da bicicleta (> 0) */
-    int tipo;     /* 0 a 3 (TIPO_BTT ... TIPO_INFANTIL) */
-    char estado;  /* 'D', 'A' ou 'M' */
+    int id;         /* numero da bicicleta (> 0, unico) */
+    int tipo;       /* 0 a 3 (TIPO_BTT ... TIPO_INFANTIL) */
+    char estado;    /* 'D', 'A' ou 'M' */
+    char motivo;    /* em manutencao: 'a', 'r' ou 'o'; nos outros estados '-' */
+    time_t desde;   /* instante em que ficou no estado atual (0 = desde sempre) */
 } Bicicleta;
 
 typedef struct {
@@ -121,7 +171,7 @@ typedef struct {
 } ListaAlugueres;
 ```
 
-Pode ser preciso acrescentar o motivo de manutenção à `Bicicleta` (funcionalidade 9).
+Os campos `motivo` e `desde` foram acrescentados nas funcionalidades 8–10. Os `.bin` gravados antes disso deixam de ser compatíveis: o programa deteta-os como corrompidos e reinstala a partir dos .txt.
 
 ## 5. Estado das funcionalidades
 
@@ -131,12 +181,12 @@ Pode ser preciso acrescentar o motivo de manutenção à `Bicicleta` (funcionali
 | 2 | Ler tarifário do .txt | Feito e testado |
 | 3 | Carregar binários da sessão anterior | Feito e testado (frota + tarifário; alugueres quando existir a funcionalidade 5) |
 | 4 | Contagens no menu principal | Feito: menu em ciclo, contagens D/A/M mostradas sempre que o menu aparece |
-| 5 | Levantamento | Feito: escolha do tipo (mostra preços e disponíveis), atribui a 1.ª disponível, talão; alugueres gravados em `dados/alugueres.bin` |
-| 6 | Devolução + cálculo do valor | Feito e testado: os 6 casos da tabela abaixo dão os valores esperados; erros testados (bicicleta inexistente, não alugada, data inválida ou anterior ao início) |
-| 7 | Consultar aluguer | Por fazer |
-| 8 | Cancelar aluguer | Por fazer |
-| 9 | Manutenção (a/r/o) e reverter | Por fazer |
-| 10 | Listar bicicletas com paginação | Por fazer |
+| 5 | Levantamento | Feito e testado: escolha do tipo (mostra preços e disponíveis), data/hora (Enter = agora; nunca no futuro), atribui a 1.ª bicicleta livre nesse instante, talão |
+| 6 | Devolução + cálculo do valor | Feito e testado: os 7 casos da tabela abaixo dão os valores esperados; erros testados (bicicleta inexistente, não alugada, data inválida, anterior ao início ou no futuro) |
+| 7 | Consultar aluguer | Feito e testado: mostra qualquer aluguer pelo número (em curso: duração até agora e valor se devolvesse agora; terminado: fim, duração e valor pago; cancelado: valor 0) |
+| 8 | Cancelar aluguer | Feito e testado: só alugueres em curso, com confirmação s/n; o aluguer fica `X` e a bicicleta volta a `D` |
+| 9 | Manutenção (a/r/o) e reverter | Feito e testado: submenu marcar (só bicicletas disponíveis, motivo a/r/o) e reverter (mostra as que estão em manutenção) |
+| 10 | Listar bicicletas com paginação | Feito e testado: 10 por página (7 páginas), s/a/v para navegar, motivo nas que estão em manutenção |
 | 11 | Alugueres de um dia | Por fazer |
 | 12 | Alugueres em curso | Por fazer |
 | 13 | Total faturado entre datas | Por fazer |

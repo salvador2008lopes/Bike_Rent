@@ -29,6 +29,13 @@
 #define ESTADO_ALUGADA 'A'
 #define ESTADO_MANUTENCAO 'M'
 
+/* ---- Motivos de manutencao (funcionalidade 9) ---- */
+#define MOTIVO_AVARIA 'a'
+#define MOTIVO_REVISAO 'r'      /* revisao periodica */
+#define MOTIVO_OUTRO 'o'
+#define MOTIVO_NENHUM '-'       /* bicicleta que nao esta em manutencao */
+#define MOTIVOS_VALIDOS "aro"   /* letras aceites ao marcar uma manutencao */
+
 /* ---- Estados de um aluguer ---- */
 #define ALUGUER_EM_CURSO 'C'
 #define ALUGUER_TERMINADO 'T'
@@ -38,6 +45,7 @@
 #define PRIMEIRO_ALUGUER 1   /* numero dado ao primeiro aluguer */
 #define BLOCO_ALUGUERES 10   /* quantas posicoes o vetor de alugueres cresce de cada vez */
 #define NAO_ENCONTRADO -1    /* indice devolvido quando uma procura falha */
+#define SEM_DISPONIBILIDADE ((time_t) -1)   /* nao ha nenhuma bicicleta disponivel desse tipo */
 
 /* ---- Tempo e regra de precos ---- */
 #define SEGUNDOS_POR_MINUTO 60
@@ -57,14 +65,33 @@
 #define OPCAO_SAIR 0
 #define OPCAO_LEVANTAMENTO 1
 #define OPCAO_DEVOLUCAO 2
-#define OPCAO_MAX OPCAO_DEVOLUCAO   /* maior opcao valida (aumenta com novas funcionalidades) */
+#define OPCAO_CONSULTA 3
+#define OPCAO_CANCELAMENTO 4
+#define OPCAO_MANUTENCAO 5
+#define OPCAO_LISTAR_BICICLETAS 6
+#define OPCAO_MAX OPCAO_LISTAR_BICICLETAS   /* maior opcao valida (aumenta com novas funcionalidades) */
 
-/* ---- Escolha do tipo no levantamento ---- */
-#define OPCAO_VOLTAR 0       /* 0 = voltar ao menu sem alugar */
+/* ---- Submenus ---- */
+#define OPCAO_VOLTAR 0          /* 0 = voltar ao menu anterior sem fazer nada */
+#define OPCAO_MARCAR_MANUT 1    /* submenu de manutencao: marcar */
+#define OPCAO_REVERTER_MANUT 2  /* submenu de manutencao: reverter */
+
+/* ---- Respostas por letra ---- */
+#define RESPOSTA_SIM 's'
+#define RESPOSTA_NAO 'n'
+#define RESPOSTAS_SIM_NAO "sn"
+#define PAGINA_SEGUINTE 's'
+#define PAGINA_ANTERIOR 'a'
+#define PAGINA_SAIR 'v'
+#define SEM_RESPOSTA '\0'       /* devolvido por lerLetra quando a entrada termina */
+
+/* ---- Listagens ---- */
+#define LINHAS_POR_PAGINA 10    /* bicicletas mostradas em cada pagina (funcionalidade 10) */
 
 /* ---- Tamanhos de strings ---- */
 #define TAM_TIPO 10      /* maior nome de tipo e "ELETRICA"/"INFANTIL" (8) + '\0' */
 #define TAM_LINHA 100    /* tamanho maximo de uma linha lida dos ficheiros .txt */
+#define TAM_OPCOES 10   /* letras aceites numa pergunta (ex.: "sav") + '\0' */
 #define TAM_DATA 20      /* "dd/mm/aaaa hh:mm" (16) + '\0', com folga */
 #define FORMATO_DATA "%d/%m/%Y %H:%M"   /* formato das datas mostradas (strftime) */
 

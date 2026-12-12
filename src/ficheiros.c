@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <time.h>
 #include "../include/constantes.h"
 #include "../include/ficheiros.h"
 #include "../include/utils.h"
@@ -7,7 +8,9 @@
 /* Funcionalidade 1: le a frota inicial do ficheiro de texto para o vetor frota.
    Formato de cada linha: <id>\t<tipo>\t<estado>
    So carrega ate CAPACIDADE_MAX bicicletas; as restantes sao ignoradas com aviso.
-   Devolve 1 se correu bem, 0 se nao foi possivel abrir o ficheiro. */
+   Linhas invalidas e numeros de bicicleta repetidos sao ignorados com aviso.
+   Devolve 1 se correu bem; 0 se nao foi possivel abrir o ficheiro ou se
+   nao ficou nenhuma bicicleta valida. */
 int lerBicicletasTxt(const char *nomeFicheiro, Bicicleta frota[], int *numBicicletas)
 {
     FILE *f = NULL;
@@ -18,7 +21,12 @@ int lerBicicletasTxt(const char *nomeFicheiro, Bicicleta frota[], int *numBicicl
     int tipo = TIPO_INVALIDO;
     int numLinha = 0;
     int ignoradas = 0;    /* bicicletas validas que nao couberam (excedem CAPACIDADE_MAX) */
+    time_t agora = time(NULL);   /* instante da instalacao */
 
+    /* valida os parametros recebidos */
+    if (nomeFicheiro == NULL || frota == NULL || numBicicletas == NULL) {
+        return 0;
+    }
     *numBicicletas = 0;
 
     f = fopen(nomeFicheiro, "r");
@@ -44,6 +52,12 @@ int lerBicicletasTxt(const char *nomeFicheiro, Bicicleta frota[], int *numBicicl
             continue;
         }
 
+        /* cada bicicleta e identificada pelo seu numero: nao pode haver repetidos */
+        if (procurarBicicletaPorId(frota, *numBicicletas, id) != NAO_ENCONTRADO) {
+            printf("Aviso: linha %d repete a bicicleta %d, foi ignorada.\n", numLinha, id);
+            continue;
+        }
+
         /* frota cheia: conta a bicicleta como ignorada */
         if (*numBicicletas >= CAPACIDADE_MAX) {
             ignoradas++;
@@ -53,6 +67,13 @@ int lerBicicletasTxt(const char *nomeFicheiro, Bicicleta frota[], int *numBicicl
         frota[*numBicicletas].id = id;
         frota[*numBicicletas].tipo = tipo;
         frota[*numBicicletas].estado = estado;
+        /* o ficheiro nao diz porque uma bicicleta esta em manutencao: fica 'outro' */
+        frota[*numBicicletas].motivo = (estado == ESTADO_MANUTENCAO) ? MOTIVO_OUTRO : MOTIVO_NENHUM;
+        /* nao se sabe desde quando as bicicletas disponiveis (ou em manutencao) estao
+           assim: fica 0 = "desde sempre", o que permite registar levantamentos com data
+           anterior a instalacao. As alugadas ficam alugadas desde a instalacao, que e
+           o inicio do aluguer criado para elas (criarAlugueresEmFalta). */
+        frota[*numBicicletas].desde = (estado == ESTADO_ALUGADA) ? agora : 0;
         (*numBicicletas)++;
     }
 
@@ -62,6 +83,12 @@ int lerBicicletasTxt(const char *nomeFicheiro, Bicicleta frota[], int *numBicicl
     if (ignoradas > 0) {
         printf("Aviso: a capacidade maxima e %d bicicletas. %d bicicletas foram ignoradas.\n",
                CAPACIDADE_MAX, ignoradas);
+    }
+
+    /* sem nenhuma bicicleta valida a loja nao pode funcionar */
+    if (*numBicicletas == 0) {
+        printf("Erro: %s nao tem nenhuma bicicleta valida.\n", nomeFicheiro);
+        return 0;
     }
     return 1;
 }
@@ -80,6 +107,11 @@ int lerTarifarioTxt(const char *nomeFicheiro, Tarifa tarifario[])
     int tipo = TIPO_INVALIDO;
     int numLinha = 0;
     int i = 0;
+
+    /* valida os parametros recebidos */
+    if (nomeFicheiro == NULL || tarifario == NULL) {
+        return 0;
+    }
 
     /* comeca com todos os precos a 0 (= tipo sem preco) */
     for (i = 0; i < NUM_TIPOS; i++) {
@@ -110,6 +142,13 @@ int lerTarifarioTxt(const char *nomeFicheiro, Tarifa tarifario[])
             continue;
         }
 
+        /* o tipo ja tinha preco numa linha anterior: fica o primeiro */
+        if (tarifario[tipo].precoHora > 0) {
+            printf("Aviso: linha %d repete o tipo %s no tarifario, foi ignorada.\n",
+                   numLinha, nomeTipo(tipo));
+            continue;
+        }
+
         tarifario[tipo].precoHora = precoHora;
         tarifario[tipo].precoDia = precoDia;
     }
@@ -137,6 +176,11 @@ int gravarBicicletasBin(const char *nomeFicheiro, Bicicleta frota[], int numBici
     FILE *f = NULL;
     int ok = 1;
 
+    /* valida os parametros recebidos */
+    if (nomeFicheiro == NULL || frota == NULL || numBicicletas < 0 || numBicicletas > CAPACIDADE_MAX) {
+        return 0;
+    }
+
     f = fopen(nomeFicheiro, "wb");
     /* nao foi possivel criar o ficheiro */
     if (f == NULL) {
@@ -162,7 +206,12 @@ int lerBicicletasBin(const char *nomeFicheiro, Bicicleta frota[], int *numBicicl
     FILE *f = NULL;
     int num = 0;
     int ok = 1;
+    int i = 0;
 
+    /* valida os parametros recebidos */
+    if (nomeFicheiro == NULL || frota == NULL || numBicicletas == NULL) {
+        return 0;
+    }
     *numBicicletas = 0;
 
     f = fopen(nomeFicheiro, "rb");
@@ -182,6 +231,19 @@ int lerBicicletasBin(const char *nomeFicheiro, Bicicleta frota[], int *numBicicl
 
     fclose(f);
 
+    /* valida cada bicicleta lida: um campo fora dos valores validos (ou um numero
+       repetido) indica ficheiro corrompido, e mais tarde podia dar acessos fora
+       dos vetores (ex.: tarifario[tipo]) */
+    for (i = 0; ok && i < num; i++) {
+        /* campos fora dos limites ou id ja usado por uma bicicleta anterior */
+        if (frota[i].id <= 0 || frota[i].tipo < 0 || frota[i].tipo >= NUM_TIPOS ||
+            !estadoValido(frota[i].estado) || !motivoValido(frota[i].estado, frota[i].motivo) ||
+            frota[i].desde < 0 ||
+            procurarBicicletaPorId(frota, i, frota[i].id) != NAO_ENCONTRADO) {
+            ok = 0;
+        }
+    }
+
     /* ficheiro existe mas o conteudo nao e valido */
     if (!ok) {
         printf("Aviso: %s esta corrompido.\n", nomeFicheiro);
@@ -198,6 +260,11 @@ int gravarTarifarioBin(const char *nomeFicheiro, Tarifa tarifario[])
 {
     FILE *f = NULL;
     int ok = 1;
+
+    /* valida os parametros recebidos */
+    if (nomeFicheiro == NULL || tarifario == NULL) {
+        return 0;
+    }
 
     f = fopen(nomeFicheiro, "wb");
     /* nao foi possivel criar o ficheiro */
@@ -223,6 +290,11 @@ int lerTarifarioBin(const char *nomeFicheiro, Tarifa tarifario[])
     FILE *f = NULL;
     int ok = 1;
     int i = 0;
+
+    /* valida os parametros recebidos */
+    if (nomeFicheiro == NULL || tarifario == NULL) {
+        return 0;
+    }
 
     f = fopen(nomeFicheiro, "rb");
     /* ficheiro nao existe: e a primeira utilizacao (nao e erro) */
@@ -261,7 +333,7 @@ int gravarAlugueresBin(const char *nomeFicheiro, const ListaAlugueres *lista)
     int ok = 1;
 
     /* sem lista nao ha nada para gravar */
-    if (lista == NULL) {
+    if (nomeFicheiro == NULL || lista == NULL) {
         return 0;
     }
 
@@ -293,9 +365,11 @@ int lerAlugueresBin(const char *nomeFicheiro, ListaAlugueres *lista)
     FILE *f = NULL;
     int num = 0;
     int ok = 1;
+    int i = 0;
+    Aluguer *a = NULL;   /* aluguer a validar */
 
     /* sem lista nao ha onde guardar os alugueres lidos */
-    if (lista == NULL) {
+    if (nomeFicheiro == NULL || lista == NULL) {
         return 0;
     }
 
@@ -321,6 +395,17 @@ int lerAlugueresBin(const char *nomeFicheiro, ListaAlugueres *lista)
     }
 
     fclose(f);
+
+    /* valida cada aluguer lido: campos fora dos valores validos indicam ficheiro corrompido */
+    for (i = 0; ok && i < num; i++) {
+        a = &lista->v[i];
+        /* numero, bicicleta, tipo ou estado invalidos, ou numeros fora de ordem */
+        if (a->numero < PRIMEIRO_ALUGUER || a->idBicicleta <= 0 ||
+            a->tipo < 0 || a->tipo >= NUM_TIPOS || !estadoAluguerValido(a->estado) ||
+            (i > 0 && a->numero <= lista->v[i - 1].numero)) {
+            ok = 0;
+        }
+    }
 
     /* ficheiro existe mas nao foi possivel carrega-lo */
     if (!ok) {

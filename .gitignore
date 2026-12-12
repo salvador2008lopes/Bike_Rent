@@ -4,6 +4,9 @@
 # Executaveis e ficheiros objeto gerados pela compilacao
 *.exe
 *.o
+bikerent
+bike_rent
+*.dSYM/
 
 # Binarios gerados pelo programa (persistencia); cada PC gera os seus
 dados/*.bin
