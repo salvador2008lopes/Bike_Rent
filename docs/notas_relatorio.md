@@ -47,8 +47,41 @@ Os valores estão definidos como constantes em `include/constantes.h` (nenhum n�
 - Testado: 1.ª execução instala e cria os .bin; 2.ª carrega dos .bin; .bin truncado é detetado como corrompido e o programa reinstala; uma alteração feita no .bin (bicicleta 1 de D para M) aparece na sessão seguinte (35 D / 22 A / 13 M).
 - Atenção: se a `struct Bicicleta` mudar (ex.: motivo de manutenção na funcionalidade 9), os .bin antigos deixam de ser compatíveis e têm de ser apagados.
 
+### Menu e leitura de opções (funcionalidade 4)
+- O menu principal é um ciclo `do...while` em `main.c`. A função `menuPrincipal` volta a contar D/A/M sempre que é mostrada, por isso os números estão sempre atualizados.
+- Todas as leituras de números passam por `lerInteiro` (`utils.c`): lê a linha inteira com `fgets` e só aceita um inteiro dentro dos limites. Assim, texto como "abc" ou "3x" não estraga o buffer do teclado e o programa volta a perguntar.
+- Só aparecem no menu as opções já implementadas (`OPCAO_MAX` em `constantes.h` aumenta com cada nova funcionalidade).
+
+### Levantamento (funcionalidade 5)
+- O utilizador escolhe o tipo (1 a 4, ou 0 para voltar). Para ajudar, a lista mostra o preço/hora, o preço/dia e quantas bicicletas desse tipo estão disponíveis.
+- O sistema atribui a **primeira** bicicleta disponível desse tipo (`procurarDisponivel`). Se não houver nenhuma, avisa e não regista nada.
+- O número do aluguer é sequencial: o do último aluguer + 1 (o primeiro é 1). Como os alugueres nunca são apagados (os cancelados ficam com estado `X`), o número nunca se repete.
+- A bicicleta só passa a `A` depois de o aluguer ficar guardado na lista; se faltar memória, nada muda.
+- O tipo também fica guardado no aluguer, para as estatísticas (funcionalidades 14 e 15) não dependerem da frota.
+- As bicicletas que já vêm com estado `A` no ficheiro de instalação não traziam aluguer associado (o enunciado não dá esses dados). Decisão: na instalação cria-se um aluguer em curso para cada uma, com início na data/hora da instalação (`criarAlugueresInstalacao`). Assim todas as bicicletas alugadas podem ser devolvidas e aparecem nos alugueres em curso. Por isso, numa instalação nova, os alugueres 1 a 22 são estas bicicletas e o primeiro levantamento feito na loja é o n.º 23.
+
+### Devolução (funcionalidade 6)
+- O utilizador indica o **número da bicicleta** (é o que o cliente entrega ao balcão). O programa verifica que a bicicleta existe e está alugada, e procura o aluguer em curso dessa bicicleta.
+- A data/hora de devolução é pedida no formato `dd/mm/aaaa hh:mm`; **Enter = agora**. Decisão: poder indicar a hora serve para registar uma devolução depois de ela ter acontecido e para demonstrar a regra de preços sem esperar horas. Datas impossíveis (31/02, 25:00) e datas anteriores ao início são rejeitadas. Como o `mktime` "corrige" datas impossíveis, o programa compara o resultado com o que foi escrito.
+- H = segundos de uso arredondados por excesso para horas: `(segundos + 3599) / 3600`. Decisão: **mínimo de 1 hora** (uma devolução imediata paga 1 h).
+- D = H / 24 arredondado por excesso: `(H + 23) / 24`.
+- Desconto: com H entre 4 e LIMIAR_DIARIO − 1, valor × (100 − 5) / 100.
+- O aluguer fica com o fim, o valor e o estado `T`, e a bicicleta volta a `D`. O talão mostra o início, o fim, a duração real, as horas faturadas, a regra aplicada (com o desconto, se houver) e o total.
+- As funções `horasFaturadas` e `calcularValor` estão separadas para poderem ser reutilizadas nas funcionalidades 7, 13 e 15.
+
+### Normas do enunciado (revisão feita na funcionalidade 6)
+- Todos os `if`, `for`, `while` e `switch` têm um comentário antes.
+- As funções que recebem vetores ou ponteiros validam-nos (NULL, tamanhos ≤ 0, tipo fora de 0 a 3, id ≤ 0).
+- Todas as constantes de tempo e da regra de preços estão em `constantes.h` (3600, 24, 4, 100, ...).
+
+### Persistência dos alugueres
+- `dados/alugueres.bin`: um `int` com o número de alugueres, depois o vetor de `Aluguer`. Na leitura reserva-se com `malloc` exatamente esse número.
+- Se o ficheiro não existir (ainda não houve alugueres), a lista começa vazia.
+- É gravado na instalação e ao sair.
+
 ### Memória dinâmica
 - A frota é um vetor criado com `malloc(CAPACIDADE_MAX * sizeof(Bicicleta))` e é libertado com `free` no fim.
+- Os alugueres estão num vetor que cresce com `realloc` em blocos de `BLOCO_ALUGUERES` (10). Usa-se um ponteiro auxiliar para não perder o vetor antigo se o `realloc` falhar.
 
 ## 3. Problemas encontrados durante o trabalho
 
@@ -70,9 +103,25 @@ typedef struct {
     float precoHora;
     float precoDia;
 } Tarifa;   /* vetor Tarifa[NUM_TIPOS], posição = tipo */
+
+typedef struct {
+    int numero;       /* sequencial, começa em 1 */
+    int idBicicleta;
+    int tipo;         /* 0 a 3 */
+    time_t inicio;
+    time_t fim;       /* 0 enquanto em curso */
+    float valor;      /* 0 enquanto em curso */
+    char estado;      /* 'C' em curso, 'T' terminado, 'X' cancelado */
+} Aluguer;
+
+typedef struct {
+    Aluguer *v;       /* vetor dinâmico */
+    int num;          /* alugueres guardados */
+    int capacidade;   /* posições reservadas */
+} ListaAlugueres;
 ```
 
-A fazer: `struct Aluguer`. Pode ser preciso acrescentar o motivo de manutenção à `Bicicleta` (funcionalidade 9).
+Pode ser preciso acrescentar o motivo de manutenção à `Bicicleta` (funcionalidade 9).
 
 ## 5. Estado das funcionalidades
 
@@ -81,9 +130,9 @@ A fazer: `struct Aluguer`. Pode ser preciso acrescentar o motivo de manutenção
 | 1 | Ler frota do .txt, validar CAPACIDADE_MAX | Feito e testado (70 carregadas, 30 ignoradas: 36 D / 22 A / 12 M) |
 | 2 | Ler tarifário do .txt | Feito e testado |
 | 3 | Carregar binários da sessão anterior | Feito e testado (frota + tarifário; alugueres quando existir a funcionalidade 5) |
-| 4 | Contagens no menu principal | Função `contarPorEstado` feita; falta o menu |
-| 5 | Levantamento | Por fazer |
-| 6 | Devolução + cálculo do valor | Por fazer |
+| 4 | Contagens no menu principal | Feito: menu em ciclo, contagens D/A/M mostradas sempre que o menu aparece |
+| 5 | Levantamento | Feito: escolha do tipo (mostra preços e disponíveis), atribui a 1.ª disponível, talão; alugueres gravados em `dados/alugueres.bin` |
+| 6 | Devolução + cálculo do valor | Feito e testado: os 6 casos da tabela abaixo dão os valores esperados; erros testados (bicicleta inexistente, não alugada, data inválida ou anterior ao início) |
 | 7 | Consultar aluguer | Por fazer |
 | 8 | Cancelar aluguer | Por fazer |
 | 9 | Manutenção (a/r/o) e reverter | Por fazer |
@@ -94,9 +143,9 @@ A fazer: `struct Aluguer`. Pode ser preciso acrescentar o motivo de manutenção
 | 14 | Tipo mais alugado num intervalo | Por fazer |
 | 15 | Duração média (geral e por tipo) | Por fazer |
 | 16 | Gravar listagem em .txt | Por fazer |
-| 17 | Gravar binários ao sair | Parcial: a frota é gravada ao sair; falta "gravar quando solicitado" (menu) e alugueres |
+| 17 | Gravar binários ao sair | Parcial: frota e alugueres gravados ao sair; falta "gravar quando solicitado" (opção no menu) |
 
-## 6. Casos de teste para a regra de preços (usar na funcionalidade 6)
+## 6. Casos de teste para a regra de preços (todos confirmados no programa)
 
 H = horas arredondadas por excesso; LIMIAR = 6; desconto = 5 % se 4 ≤ H < 6.
 

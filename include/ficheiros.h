@@ -3,6 +3,7 @@
 
 #include "bicicletas.h"
 #include "tarifario.h"
+#include "alugueres.h"
 
 int lerBicicletasTxt(const char *nomeFicheiro, Bicicleta frota[], int *numBicicletas);
 int lerTarifarioTxt(const char *nomeFicheiro, Tarifa tarifario[]);
@@ -11,5 +12,7 @@ int gravarBicicletasBin(const char *nomeFicheiro, Bicicleta frota[], int numBici
 int lerBicicletasBin(const char *nomeFicheiro, Bicicleta frota[], int *numBicicletas);
 int gravarTarifarioBin(const char *nomeFicheiro, Tarifa tarifario[]);
 int lerTarifarioBin(const char *nomeFicheiro, Tarifa tarifario[]);
+int gravarAlugueresBin(const char *nomeFicheiro, const ListaAlugueres *lista);
+int lerAlugueresBin(const char *nomeFicheiro, ListaAlugueres *lista);
 
 #endif

@@ -3,13 +3,35 @@
 #include "../include/constantes.h"
 #include "../include/bicicletas.h"
 #include "../include/tarifario.h"
+#include "../include/alugueres.h"
 #include "../include/ficheiros.h"
+#include "../include/utils.h"
+
+/* Funcionalidade 4: mostra o menu principal, sempre com o numero de bicicletas
+   disponiveis, alugadas e em manutencao, e devolve a opcao escolhida. */
+static int menuPrincipal(Bicicleta frota[], int numBicicletas)
+{
+    printf("\n================ BikeRent ================\n");
+    printf("Disponiveis: %d | Alugadas: %d | Manutencao: %d\n",
+           contarPorEstado(frota, numBicicletas, ESTADO_DISPONIVEL),
+           contarPorEstado(frota, numBicicletas, ESTADO_ALUGADA),
+           contarPorEstado(frota, numBicicletas, ESTADO_MANUTENCAO));
+    printf("------------------------------------------\n");
+    printf("%d. Levantar bicicleta\n", OPCAO_LEVANTAMENTO);
+    printf("%d. Devolver bicicleta\n", OPCAO_DEVOLUCAO);
+    printf("%d. Sair\n", OPCAO_SAIR);
+    printf("==========================================\n");
+
+    return lerInteiro("Opcao: ", OPCAO_SAIR, OPCAO_MAX);
+}
 
 int main(void)
 {
     Bicicleta *frota = NULL;          /* vetor dinamico com a frota (ate CAPACIDADE_MAX) */
     int numBicicletas = 0;            /* numero de bicicletas carregadas */
-    Tarifa tarifario[NUM_TIPOS];      /* precos, indexados pelo tipo */
+    Tarifa tarifario[NUM_TIPOS] = {{0}};   /* precos, indexados pelo tipo */
+    ListaAlugueres alugueres = {NULL, 0, 0};   /* todos os alugueres (vetor dinamico) */
+    int opcao = OPCAO_SAIR;           /* opcao escolhida no menu principal */
 
     frota = (Bicicleta *) malloc(CAPACIDADE_MAX * sizeof(Bicicleta));
     /* sem memoria nao da para continuar */
@@ -24,6 +46,8 @@ int main(void)
     if (lerBicicletasBin(FICH_BICICLETAS_BIN, frota, &numBicicletas) &&
         lerTarifarioBin(FICH_TARIFARIO_BIN, tarifario)) {
         printf("Dados da sessao anterior carregados.\n");
+        /* os alugueres podem ainda nao existir (nenhum foi feito): a lista fica vazia */
+        lerAlugueresBin(FICH_ALUGUERES_BIN, &alugueres);
     } else {
         printf("Primeira utilizacao: instalacao a partir dos ficheiros .txt\n");
 
@@ -34,23 +58,45 @@ int main(void)
             return 1;
         }
 
+        /* as bicicletas que ja vem alugadas no ficheiro ficam com um aluguer em curso */
+        if (!criarAlugueresInstalacao(frota, numBicicletas, &alugueres)) {
+            printf("Aviso: nao foi possivel registar os alugueres das bicicletas ja alugadas.\n");
+        }
+
         /* grava ja os binarios, para que a proxima sessao arranque por eles */
         if (!gravarBicicletasBin(FICH_BICICLETAS_BIN, frota, numBicicletas) ||
-            !gravarTarifarioBin(FICH_TARIFARIO_BIN, tarifario)) {
+            !gravarTarifarioBin(FICH_TARIFARIO_BIN, tarifario) ||
+            !gravarAlugueresBin(FICH_ALUGUERES_BIN, &alugueres)) {
             printf("Aviso: os dados nao ficaram gravados para a proxima sessao.\n");
         }
     }
 
-    printf("\nFrota carregada: %d bicicletas\n", numBicicletas);
-    printf("Disponiveis: %d | Alugadas: %d | Manutencao: %d\n\n",
-           contarPorEstado(frota, numBicicletas, ESTADO_DISPONIVEL),
-           contarPorEstado(frota, numBicicletas, ESTADO_ALUGADA),
-           contarPorEstado(frota, numBicicletas, ESTADO_MANUTENCAO));
-    mostrarTarifario(tarifario);
+    /* ciclo do menu principal: repete ate o utilizador escolher sair */
+    do {
+        opcao = menuPrincipal(frota, numBicicletas);
+
+        /* executa a funcionalidade escolhida */
+        switch (opcao) {
+            case OPCAO_LEVANTAMENTO:
+                registarLevantamento(frota, numBicicletas, tarifario, &alugueres);
+                break;
+            case OPCAO_DEVOLUCAO:
+                registarDevolucao(frota, numBicicletas, tarifario, &alugueres);
+                break;
+            case OPCAO_SAIR:
+                printf("A gravar os dados...\n");
+                break;
+            default:
+                /* nao acontece: lerInteiro so aceita opcoes validas */
+                break;
+        }
+    } while (opcao != OPCAO_SAIR);
 
     /* Ao sair grava sempre o estado atual (parte obrigatoria da funcionalidade 17) */
     gravarBicicletasBin(FICH_BICICLETAS_BIN, frota, numBicicletas);
+    gravarAlugueresBin(FICH_ALUGUERES_BIN, &alugueres);
 
+    libertarListaAlugueres(&alugueres);
     free(frota);
     return 0;
 }

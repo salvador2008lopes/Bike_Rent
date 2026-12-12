@@ -9,5 +9,8 @@ typedef struct {
 } Bicicleta;
 
 int contarPorEstado(Bicicleta frota[], int numBicicletas, char estado);
+int contarPorTipoEstado(Bicicleta frota[], int numBicicletas, int tipo, char estado);
+int procurarDisponivel(Bicicleta frota[], int numBicicletas, int tipo);
+int procurarBicicletaPorId(Bicicleta frota[], int numBicicletas, int id);
 
 #endif

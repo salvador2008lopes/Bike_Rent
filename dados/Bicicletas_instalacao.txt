@@ -66,15 +66,6 @@
 65 INFANTIL M
 66 ESTRADA D
 67 BTT D
-https://moodle.estgv.ipv.pt/pluginfile.php/80965/mod
-resource/content/2/Bicicletas
-instalacao.txt 1/2_
-_
-03/12/26, 14:55 moodle.estgv.ipv.pt/pluginfile.php/80965/mod
-resource/content/2/Bicicletas
-instalacao.txt
-_
-_
 68 BTT D
 69 ELETRICA A
 70 BTT D

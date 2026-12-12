@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include "../include/constantes.h"
 #include "../include/ficheiros.h"
 #include "../include/utils.h"
@@ -117,6 +118,7 @@ int lerTarifarioTxt(const char *nomeFicheiro, Tarifa tarifario[])
 
     /* confirma que todos os tipos ficaram com preco */
     for (i = 0; i < NUM_TIPOS; i++) {
+        /* este tipo ficou sem preco (nao apareceu no ficheiro) */
         if (tarifario[i].precoHora <= 0) {
             printf("Erro: o tipo %s nao tem preco no tarifario.\n", nomeTipo(i));
             return 0;
@@ -236,6 +238,7 @@ int lerTarifarioBin(const char *nomeFicheiro, Tarifa tarifario[])
 
     /* confirma que todos os precos lidos sao validos (> 0) */
     for (i = 0; ok && i < NUM_TIPOS; i++) {
+        /* um preco nao positivo indica ficheiro corrompido */
         if (tarifario[i].precoHora <= 0 || tarifario[i].precoDia <= 0) {
             ok = 0;
         }
@@ -246,5 +249,88 @@ int lerTarifarioBin(const char *nomeFicheiro, Tarifa tarifario[])
         printf("Aviso: %s esta corrompido.\n", nomeFicheiro);
         return 0;
     }
+    return 1;
+}
+
+/* Grava todos os alugueres (em curso, terminados e cancelados) num ficheiro binario.
+   Formato: primeiro o numero de alugueres (int), depois o vetor de Aluguer.
+   Devolve 1 se correu bem, 0 se houve erro. */
+int gravarAlugueresBin(const char *nomeFicheiro, const ListaAlugueres *lista)
+{
+    FILE *f = NULL;
+    int ok = 1;
+
+    /* sem lista nao ha nada para gravar */
+    if (lista == NULL) {
+        return 0;
+    }
+
+    f = fopen(nomeFicheiro, "wb");
+    /* nao foi possivel criar o ficheiro */
+    if (f == NULL) {
+        printf("Erro: nao foi possivel gravar %s\n", nomeFicheiro);
+        return 0;
+    }
+
+    /* com 0 alugueres so se escreve o contador (lista->v pode ser NULL) */
+    if (fwrite(&lista->num, sizeof(int), 1, f) != 1 ||
+        (lista->num > 0 &&
+         fwrite(lista->v, sizeof(Aluguer), lista->num, f) != (size_t) lista->num)) {
+        printf("Erro: falha ao escrever em %s\n", nomeFicheiro);
+        ok = 0;
+    }
+
+    fclose(f);
+    return ok;
+}
+
+/* Le os alugueres gravados na sessao anterior para a lista (que deve estar vazia).
+   Reserva memoria dinamica para exatamente o numero de alugueres do ficheiro.
+   Devolve 1 se correu bem; 0 se o ficheiro nao existe, esta corrompido
+   ou nao ha memoria (nestes casos a lista fica vazia). */
+int lerAlugueresBin(const char *nomeFicheiro, ListaAlugueres *lista)
+{
+    FILE *f = NULL;
+    int num = 0;
+    int ok = 1;
+
+    /* sem lista nao ha onde guardar os alugueres lidos */
+    if (lista == NULL) {
+        return 0;
+    }
+
+    iniciarListaAlugueres(lista);
+
+    f = fopen(nomeFicheiro, "rb");
+    /* ficheiro nao existe: ainda nao houve alugueres gravados (nao e erro) */
+    if (f == NULL) {
+        return 0;
+    }
+
+    /* le o numero de alugueres e valida-o antes de reservar memoria */
+    if (fread(&num, sizeof(int), 1, f) != 1 || num < 0) {
+        ok = 0;
+    }
+    /* so e preciso reservar memoria se houver alugueres */
+    else if (num > 0) {
+        lista->v = (Aluguer *) malloc(num * sizeof(Aluguer));
+        /* sem memoria ou ficheiro mais curto do que o anunciado */
+        if (lista->v == NULL || fread(lista->v, sizeof(Aluguer), num, f) != (size_t) num) {
+            ok = 0;
+        }
+    }
+
+    fclose(f);
+
+    /* ficheiro existe mas nao foi possivel carrega-lo */
+    if (!ok) {
+        printf("Aviso: %s esta corrompido; os alugueres anteriores nao foram carregados.\n",
+               nomeFicheiro);
+        libertarListaAlugueres(lista);
+        return 0;
+    }
+
+    lista->num = num;
+    lista->capacidade = num;
     return 1;
 }

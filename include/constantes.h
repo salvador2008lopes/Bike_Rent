@@ -14,6 +14,7 @@
 /* ---- Ficheiros binarios (persistencia entre sessoes) ---- */
 #define FICH_BICICLETAS_BIN "dados/bicicletas.bin"
 #define FICH_TARIFARIO_BIN  "dados/tarifario.bin"
+#define FICH_ALUGUERES_BIN  "dados/alugueres.bin"
 
 /* ---- Tipos de bicicleta (indices usados no campo tipo) ---- */
 #define NUM_TIPOS 4
@@ -28,8 +29,43 @@
 #define ESTADO_ALUGADA 'A'
 #define ESTADO_MANUTENCAO 'M'
 
+/* ---- Estados de um aluguer ---- */
+#define ALUGUER_EM_CURSO 'C'
+#define ALUGUER_TERMINADO 'T'
+#define ALUGUER_CANCELADO 'X'
+
+/* ---- Alugueres ---- */
+#define PRIMEIRO_ALUGUER 1   /* numero dado ao primeiro aluguer */
+#define BLOCO_ALUGUERES 10   /* quantas posicoes o vetor de alugueres cresce de cada vez */
+#define NAO_ENCONTRADO -1    /* indice devolvido quando uma procura falha */
+
+/* ---- Tempo e regra de precos ---- */
+#define SEGUNDOS_POR_MINUTO 60
+#define MINUTOS_POR_HORA 60
+#define SEGUNDOS_POR_HORA 3600
+#define HORAS_POR_DIA 24
+#define HORAS_MINIMAS 1          /* qualquer aluguer paga pelo menos 1 hora */
+#define HORAS_MIN_DESCONTO 4     /* a partir de 4 h (e abaixo do LIMIAR_DIARIO) ha desconto */
+#define PERCENTAGEM_TOTAL 100.0f /* 100 %, para converter o desconto em fracao */
+
+/* ---- Conversao de datas (struct tm) ---- */
+#define ANO_BASE_TM 1900   /* tm_year conta os anos a partir de 1900 */
+#define MES_BASE_TM 1      /* tm_mon vai de 0 a 11; o utilizador escreve 1 a 12 */
+#define CAMPOS_DATA 5      /* dia, mes, ano, hora e minuto */
+
+/* ---- Opcoes do menu principal ---- */
+#define OPCAO_SAIR 0
+#define OPCAO_LEVANTAMENTO 1
+#define OPCAO_DEVOLUCAO 2
+#define OPCAO_MAX OPCAO_DEVOLUCAO   /* maior opcao valida (aumenta com novas funcionalidades) */
+
+/* ---- Escolha do tipo no levantamento ---- */
+#define OPCAO_VOLTAR 0       /* 0 = voltar ao menu sem alugar */
+
 /* ---- Tamanhos de strings ---- */
 #define TAM_TIPO 10      /* maior nome de tipo e "ELETRICA"/"INFANTIL" (8) + '\0' */
 #define TAM_LINHA 100    /* tamanho maximo de uma linha lida dos ficheiros .txt */
+#define TAM_DATA 20      /* "dd/mm/aaaa hh:mm" (16) + '\0', com folga */
+#define FORMATO_DATA "%d/%m/%Y %H:%M"   /* formato das datas mostradas (strftime) */
 
 #endif
