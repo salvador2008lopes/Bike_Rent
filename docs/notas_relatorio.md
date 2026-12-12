@@ -297,7 +297,7 @@ O programa tem de ser executado a partir da pasta GR84, porque os caminhos `dado
 ## 8. Checklist da entrega (GR84.zip)
 
 - [x] `GR84_identificacao.txt` (elementos, NN e os 3 parâmetros), na raiz do projeto
-- [ ] Relatório em PDF (máx. 10 páginas, da Introdução à Conclusão; funcionalidades implementadas **e não implementadas**)
+- [x] Relatório: `docs/Relatorio_GR84.docx` (exportar para PDF no Word antes de entregar; 9 páginas da Introdução à Conclusão)
 - [ ] Vídeo (máx. 3 min)
 - [ ] Código-fonte
 - [ ] Listagens .txt geradas
