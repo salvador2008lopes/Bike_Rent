@@ -7,6 +7,7 @@
 #include "../include/ficheiros.h"
 #include "../include/utils.h"
 #include "../include/listagens.h"
+#include "../include/estatisticas.h"
 
 /* Funcionalidade 4: mostra o menu principal, sempre com o numero de bicicletas
    disponiveis, alugadas e em manutencao, e devolve a opcao escolhida. */
@@ -24,6 +25,9 @@ static int menuPrincipal(Bicicleta frota[], int numBicicletas)
     printf("%d. Cancelar aluguer\n", OPCAO_CANCELAMENTO);
     printf("%d. Manutencao de bicicletas\n", OPCAO_MANUTENCAO);
     printf("%d. Listar bicicletas\n", OPCAO_LISTAR_BICICLETAS);
+    printf("%d. Alugueres de um dia\n", OPCAO_ALUGUERES_DIA);
+    printf("%d. Alugueres em curso\n", OPCAO_ALUGUERES_EM_CURSO);
+    printf("%d. Total faturado entre duas datas\n", OPCAO_TOTAL_FATURADO);
     printf("%d. Sair\n", OPCAO_SAIR);
     printf("==========================================\n");
 
@@ -120,6 +124,15 @@ int main(void)
                 break;
             case OPCAO_LISTAR_BICICLETAS:
                 listarBicicletas(frota, numBicicletas);
+                break;
+            case OPCAO_ALUGUERES_DIA:
+                listarAlugueresDia(&alugueres);
+                break;
+            case OPCAO_ALUGUERES_EM_CURSO:
+                listarAlugueresEmCurso(&alugueres);
+                break;
+            case OPCAO_TOTAL_FATURADO:
+                mostrarTotalFaturado(&alugueres);
                 break;
             case OPCAO_SAIR:
                 printf("A gravar os dados...\n");

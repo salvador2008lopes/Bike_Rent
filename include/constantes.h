@@ -60,6 +60,7 @@
 #define ANO_BASE_TM 1900   /* tm_year conta os anos a partir de 1900 */
 #define MES_BASE_TM 1      /* tm_mon vai de 0 a 11; o utilizador escreve 1 a 12 */
 #define CAMPOS_DATA 5      /* dia, mes, ano, hora e minuto */
+#define CAMPOS_DIA 3       /* dia, mes e ano */
 
 /* ---- Opcoes do menu principal ---- */
 #define OPCAO_SAIR 0
@@ -69,7 +70,10 @@
 #define OPCAO_CANCELAMENTO 4
 #define OPCAO_MANUTENCAO 5
 #define OPCAO_LISTAR_BICICLETAS 6
-#define OPCAO_MAX OPCAO_LISTAR_BICICLETAS   /* maior opcao valida (aumenta com novas funcionalidades) */
+#define OPCAO_ALUGUERES_DIA 7
+#define OPCAO_ALUGUERES_EM_CURSO 8
+#define OPCAO_TOTAL_FATURADO 9
+#define OPCAO_MAX OPCAO_TOTAL_FATURADO   /* maior opcao valida (aumenta com novas funcionalidades) */
 
 /* ---- Submenus ---- */
 #define OPCAO_VOLTAR 0          /* 0 = voltar ao menu anterior sem fazer nada */
@@ -92,7 +96,9 @@
 #define TAM_TIPO 10      /* maior nome de tipo e "ELETRICA"/"INFANTIL" (8) + '\0' */
 #define TAM_LINHA 100    /* tamanho maximo de uma linha lida dos ficheiros .txt */
 #define TAM_OPCOES 10   /* letras aceites numa pergunta (ex.: "sav") + '\0' */
+#define TAM_CAMPO 32    /* texto de um campo numerico de uma tabela (duracao, valor) */
 #define TAM_DATA 20      /* "dd/mm/aaaa hh:mm" (16) + '\0', com folga */
 #define FORMATO_DATA "%d/%m/%Y %H:%M"   /* formato das datas mostradas (strftime) */
+#define FORMATO_DIA "%d/%m/%Y"          /* formato dos dias mostrados (strftime) */
 
 #endif

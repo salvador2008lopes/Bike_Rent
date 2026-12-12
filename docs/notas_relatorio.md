@@ -124,8 +124,29 @@ Os valores estão definidos como constantes em `include/constantes.h` (nenhum n�
 - Navegação: `s` seguinte, `a` anterior, `v` voltar. Na primeira página não é aceite `a` e na última não é aceite `s`.
 - As linhas são escritas por `escreverCabecalhoBicicletas` e `escreverBicicleta`, que recebem um `FILE *`. Agora escrevem no ecrã (`stdout`); na funcionalidade 16 as mesmas funções vão escrever num ficheiro .txt, sem repetir código.
 
-### Testes automáticos (funcionalidades 1 a 10)
-- 45 testes de uso com entradas preparadas (tudo o que está nestas notas, incluindo fim da entrada a meio de cada submenu), mais os 7 casos de preço com levantamento e devolução com data. Todos passam com gcc e com clang, sem avisos (`-Wall -Wextra -pedantic -std=c99`), e com o AddressSanitizer (sem acessos fora da memória nem fugas).
+### Alugueres de um dia (funcionalidade 11)
+- Pede o dia no formato `dd/mm/aaaa` (Enter = hoje). Dias que não existem (31/02) e formatos errados são recusados.
+- Decisão: um aluguer "realizado num dia" é um aluguer cujo **levantamento** foi nesse dia. Aparecem os terminados e os que ainda estão em curso. Os **cancelados não aparecem**, porque foram registados por engano e o aluguer não se realizou.
+- O dia é o intervalo [00:00 desse dia, 00:00 do dia seguinte). O dia seguinte é calculado com `mktime` (dia + 1) e não somando 24 h, porque nos dias de mudança da hora de verão um dia tem 23 ou 25 horas (`inicioDiaSeguinte`).
+- Tabela: número, bicicleta, tipo, início, fim, duração, valor e estado. Num aluguer em curso o fim é "em curso", a duração é até agora e o valor é "-" (ainda não pagou).
+
+### Alugueres em curso (funcionalidade 12)
+- Lista todos os alugueres com estado `C` (bicicletas por devolver), com a mesma tabela da funcionalidade 11, e o total no fim.
+- As duas listagens usam `escreverCabecalhoAlugueres` e `escreverAluguer`, que recebem um `FILE *` para a funcionalidade 16.
+
+### Total faturado entre duas datas (funcionalidade 13)
+- Pede a data inicial e a data final (as duas **incluídas**; Enter = hoje). Se a final for anterior à inicial, volta a pedir a final.
+- Decisão: um aluguer conta para a faturação na data da **devolução**, porque é quando o cliente paga. Um aluguer levantado num dia e devolvido no seguinte conta no dia seguinte.
+- Só contam os alugueres **terminados**: os em curso ainda não foram pagos e os cancelados não pagam.
+- A soma é feita num `double`, para não acumular erros de arredondamento com muitos valores.
+- Mostra também quantos alugueres foram somados. Fica em `estatisticas.c`, onde vão ficar também as funcionalidades 14 e 15.
+
+### Leitura de datas
+- `criarInstante` valida e converte dia, mês, ano, hora e minuto (comparando com o resultado do `mktime`). É usada por `lerDataHora` (levantamento e devolução) e por `lerDia` (funcionalidades 11 e 13), para não repetir código.
+
+### Testes automáticos (funcionalidades 1 a 13)
+- Funcionalidades 11 a 13: 18 testes com alugueres de datas conhecidas em 3 dias seguidos (um aluguer que atravessa a meia-noite, um em curso, um cancelado). Verificam quem aparece em cada dia e os totais de cada intervalo (3,80 / 2,00 / 8,80 / 0,00), dias inválidos, data final anterior à inicial e fim da entrada.
+- Funcionalidades 1 a 10: 45 testes de uso com entradas preparadas (tudo o que está nestas notas, incluindo fim da entrada a meio de cada submenu), mais os 7 casos de preço com levantamento e devolução com data. Todos passam com gcc e com clang, sem avisos (`-Wall -Wextra -pedantic -std=c99`), e com o AddressSanitizer (sem acessos fora da memória nem fugas).
 
 ### Memória dinâmica
 - A frota é um vetor criado com `malloc(CAPACIDADE_MAX * sizeof(Bicicleta))` e é libertado com `free` no fim.
@@ -187,9 +208,9 @@ Os campos `motivo` e `desde` foram acrescentados nas funcionalidades 8–10. Os 
 | 8 | Cancelar aluguer | Feito e testado: só alugueres em curso, com confirmação s/n; o aluguer fica `X` e a bicicleta volta a `D` |
 | 9 | Manutenção (a/r/o) e reverter | Feito e testado: submenu marcar (só bicicletas disponíveis, motivo a/r/o) e reverter (mostra as que estão em manutenção) |
 | 10 | Listar bicicletas com paginação | Feito e testado: 10 por página (7 páginas), s/a/v para navegar, motivo nas que estão em manutenção |
-| 11 | Alugueres de um dia | Por fazer |
-| 12 | Alugueres em curso | Por fazer |
-| 13 | Total faturado entre datas | Por fazer |
+| 11 | Alugueres de um dia | Feito e testado: alugueres com levantamento nesse dia (Enter = hoje), terminados e em curso; cancelados não contam |
+| 12 | Alugueres em curso | Feito e testado: bicicletas por devolver, com a duração até agora |
+| 13 | Total faturado entre datas | Feito e testado: soma dos alugueres terminados com devolução entre as duas datas (incluídas) |
 | 14 | Tipo mais alugado num intervalo | Por fazer |
 | 15 | Duração média (geral e por tipo) | Por fazer |
 | 16 | Gravar listagem em .txt | Por fazer |

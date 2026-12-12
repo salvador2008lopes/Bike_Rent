@@ -147,6 +147,41 @@ char lerLetra(const char *pergunta, const char *validas)
     }
 }
 
+/* Converte uma data/hora escrita pelo utilizador (dia, mes 1 a 12, ano, hora, minuto)
+   no instante correspondente (time_t), na hora local.
+   Devolve 1 se a data/hora existe; 0 se nao existe (ex.: 31/02, 25:00, ou a hora
+   que nao existe na mudanca para a hora de verao). */
+static int criarInstante(int dia, int mes, int ano, int hora, int minuto, time_t *resultado)
+{
+    struct tm data = {0};      /* campos usados pelo mktime */
+    time_t instante = 0;
+
+    /* valida o parametro onde se guarda o resultado */
+    if (resultado == NULL) {
+        return 0;
+    }
+
+    /* converte para o formato da struct tm (mes 0 a 11, ano desde 1900) */
+    data.tm_mday = dia;
+    data.tm_mon = mes - MES_BASE_TM;
+    data.tm_year = ano - ANO_BASE_TM;
+    data.tm_hour = hora;
+    data.tm_min = minuto;
+    data.tm_sec = 0;
+    data.tm_isdst = -1;   /* deixa o sistema decidir se e hora de verao */
+
+    instante = mktime(&data);
+    /* o mktime "corrige" datas impossiveis (ex.: 31/02 passa a 03/03);
+       se algum campo mudou, a data escrita nao existia */
+    if (instante == (time_t) -1 || data.tm_mday != dia || data.tm_mon != mes - MES_BASE_TM ||
+        data.tm_year != ano - ANO_BASE_TM || data.tm_hour != hora || data.tm_min != minuto) {
+        return 0;
+    }
+
+    *resultado = instante;
+    return 1;
+}
+
 /* Pede uma data/hora no formato dd/mm/aaaa hh:mm.
    Uma linha vazia (so Enter) significa "agora".
    So aceita datas que existam (ex.: rejeita 31/02 ou 25:00) e que estejam entre
@@ -161,8 +196,7 @@ int lerDataHora(const char *pergunta, time_t minimo, time_t maximo, time_t *resu
     char linha[TAM_LINHA] = "";
     char resto = ' ';          /* serve para detetar lixo depois da data */
     char texto[TAM_DATA] = "";
-    struct tm data = {0};      /* data escrita pelo utilizador, campo a campo */
-    struct tm pedida = {0};    /* copia dos campos, para comparar depois do mktime */
+    int dia = 0, mes = 0, ano = 0, hora = 0, minuto = 0;   /* campos escritos pelo utilizador */
     time_t instante = 0;
     int agora = 0;             /* 1 se o utilizador carregou so em Enter */
     time_t inicioMinuto = minimo - (minimo % SEGUNDOS_POR_MINUTO);   /* minimo sem os segundos */
@@ -188,27 +222,15 @@ int lerDataHora(const char *pergunta, time_t minimo, time_t maximo, time_t *resu
             instante = time(NULL);
         }
         /* tem de ter exatamente os 5 numeros, sem mais nada */
-        else if (sscanf(linha, "%d/%d/%d %d:%d %c", &data.tm_mday, &data.tm_mon, &data.tm_year,
-                        &data.tm_hour, &data.tm_min, &resto) != CAMPOS_DATA) {
+        else if (sscanf(linha, "%d/%d/%d %d:%d %c", &dia, &mes, &ano, &hora, &minuto,
+                        &resto) != CAMPOS_DATA) {
             printf("Formato invalido. Use dd/mm/aaaa hh:mm (ou Enter para agora).\n");
             continue;
-        } else {
-            /* converte para o formato da struct tm (mes 0 a 11, ano desde 1900) */
-            data.tm_mon -= MES_BASE_TM;
-            data.tm_year -= ANO_BASE_TM;
-            data.tm_sec = 0;
-            data.tm_isdst = -1;   /* deixa o sistema decidir se e hora de verao */
-            pedida = data;
-
-            instante = mktime(&data);
-            /* o mktime "corrige" datas impossiveis (ex.: 31/02 passa a 03/03);
-               se algum campo mudou, a data escrita nao existia */
-            if (instante == (time_t) -1 || data.tm_mday != pedida.tm_mday ||
-                data.tm_mon != pedida.tm_mon || data.tm_year != pedida.tm_year ||
-                data.tm_hour != pedida.tm_hour || data.tm_min != pedida.tm_min) {
-                printf("Essa data/hora nao existe.\n");
-                continue;
-            }
+        }
+        /* os numeros estao bem escritos, mas a data/hora tem de existir */
+        else if (!criarInstante(dia, mes, ano, hora, minuto, &instante)) {
+            printf("Essa data/hora nao existe.\n");
+            continue;
         }
 
         /* nao pode ser anterior ao minuto do minimo */
@@ -230,6 +252,92 @@ int lerDataHora(const char *pergunta, time_t minimo, time_t maximo, time_t *resu
         }
 
         *resultado = instante;
+        return 1;
+    }
+}
+
+/* Escreve em texto o dia de um instante, no formato FORMATO_DIA (dd/mm/aaaa).
+   Se o instante for invalido, escreve "--". */
+void formatarDia(time_t instante, char texto[], int tamanho)
+{
+    struct tm *data = localtime(&instante);
+
+    /* localtime falha para instantes invalidos */
+    if (data == NULL || strftime(texto, tamanho, FORMATO_DIA, data) == 0) {
+        snprintf(texto, tamanho, "--");
+    }
+}
+
+/* Recebe o instante do inicio de um dia (00:00) e devolve o inicio do dia seguinte.
+   Usa o mktime (dia + 1) em vez de somar 24 h, porque nos dias de mudanca da hora
+   de verao um dia tem 23 ou 25 horas. */
+time_t inicioDiaSeguinte(time_t inicioDia)
+{
+    struct tm *data = localtime(&inicioDia);
+    struct tm seguinte = {0};
+
+    /* instante invalido: nao ha dia seguinte */
+    if (data == NULL) {
+        return (time_t) -1;
+    }
+
+    seguinte = *data;
+    seguinte.tm_mday++;        /* o mktime acerta o mes e o ano (ex.: 32/01 passa a 01/02) */
+    seguinte.tm_hour = 0;
+    seguinte.tm_min = 0;
+    seguinte.tm_sec = 0;
+    seguinte.tm_isdst = -1;
+    return mktime(&seguinte);
+}
+
+/* Pede um dia no formato dd/mm/aaaa (Enter = hoje).
+   Guarda em *resultado o instante do inicio desse dia (00:00).
+   Devolve 1 se leu um dia valido; 0 se a entrada terminar (EOF). */
+int lerDia(const char *pergunta, time_t *resultado)
+{
+    char linha[TAM_LINHA] = "";
+    char resto = ' ';          /* serve para detetar lixo depois da data */
+    int dia = 0, mes = 0, ano = 0;
+    time_t agora = 0;
+    struct tm *hoje = NULL;
+
+    /* valida os parametros */
+    if (pergunta == NULL || resultado == NULL) {
+        return 0;
+    }
+
+    /* repete ate o dia ser valido */
+    while (1) {
+        printf("%s", pergunta);
+
+        /* fim da entrada: nao ha mais nada para ler */
+        if (!lerLinha(linha, TAM_LINHA)) {
+            return 0;
+        }
+
+        /* linha vazia: usa o dia de hoje */
+        if (linha[0] == '\n' || linha[0] == '\r') {
+            agora = time(NULL);
+            hoje = localtime(&agora);
+            /* nao deve falhar para o instante atual */
+            if (hoje == NULL) {
+                return 0;
+            }
+            dia = hoje->tm_mday;
+            mes = hoje->tm_mon + MES_BASE_TM;
+            ano = hoje->tm_year + ANO_BASE_TM;
+        }
+        /* tem de ter exatamente os 3 numeros, sem mais nada */
+        else if (sscanf(linha, "%d/%d/%d %c", &dia, &mes, &ano, &resto) != CAMPOS_DIA) {
+            printf("Formato invalido. Use dd/mm/aaaa (ou Enter para hoje).\n");
+            continue;
+        }
+
+        /* o dia tem de existir (o inicio do dia e as 00:00) */
+        if (!criarInstante(dia, mes, ano, 0, 0, resultado)) {
+            printf("Esse dia nao existe.\n");
+            continue;
+        }
         return 1;
     }
 }
