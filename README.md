@@ -48,3 +48,26 @@ consultar informações sobre os alugueres realizados.
 - Ficheiros binários
 - Memória dinâmica
 
+
+## Como compilar e executar
+
+Na pasta do projeto (os ficheiros de dados são procurados em `dados/`):
+
+```
+gcc -Wall src/*.c -o bikerent
+./bikerent              (Windows: .\bikerent.exe)
+```
+
+Para voltar a fazer a instalação a partir dos ficheiros `.txt`, apagar `dados/*.bin`.
+
+## Estrutura do projeto
+
+| Pasta / ficheiro | Conteúdo |
+|---|---|
+| `src/`, `include/` | código-fonte (`.c`) e cabeçalhos (`.h`) |
+| `dados/` | ficheiros de instalação (`.txt`) e, depois da 1.ª execução, os binários (`.bin`) |
+| `GR84_identificacao.txt` | identificação do grupo, NN e parâmetros |
+| `docs/Relatorio_GR84.docx` | relatório (exportar para PDF no Word antes de entregar) |
+| `docs/Video_GR84_BikeRent.mp4` | vídeo demonstrativo (2 min 47 s) |
+| `docs/notas_relatorio.md` | decisões, testes e estado das 17 funcionalidades |
+| `docs/guia_defesa.md`, `docs/Guia_Defesa_BikeRent_GR84.pdf` | guia de estudo para a defesa |
