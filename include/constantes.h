@@ -73,7 +73,9 @@
 #define OPCAO_ALUGUERES_DIA 7
 #define OPCAO_ALUGUERES_EM_CURSO 8
 #define OPCAO_TOTAL_FATURADO 9
-#define OPCAO_MAX OPCAO_TOTAL_FATURADO   /* maior opcao valida (aumenta com novas funcionalidades) */
+#define OPCAO_TIPO_MAIS_ALUGADO 10
+#define OPCAO_DURACAO_MEDIA 11
+#define OPCAO_MAX OPCAO_DURACAO_MEDIA   /* maior opcao valida (aumenta com novas funcionalidades) */
 
 /* ---- Submenus ---- */
 #define OPCAO_VOLTAR 0          /* 0 = voltar ao menu anterior sem fazer nada */
@@ -91,6 +93,12 @@
 
 /* ---- Listagens ---- */
 #define LINHAS_POR_PAGINA 10    /* bicicletas mostradas em cada pagina (funcionalidade 10) */
+
+/* ---- Gravacao de listagens em ficheiros de texto (funcionalidade 16) ---- */
+#define TAM_NOME_FICHEIRO 64    /* nome escolhido pelo utilizador, ja com ".txt", + '\0' */
+#define EXTENSAO_TXT ".txt"     /* extensao acrescentada ao nome se o utilizador nao a escrever */
+#define CARACTERES_PROIBIDOS "/\\:*?\"<>|"   /* nao aceites no nome (pastas e caracteres
+                                                   invalidos no Windows/Mac) */
 
 /* ---- Tamanhos de strings ---- */
 #define TAM_TIPO 10      /* maior nome de tipo e "ELETRICA"/"INFANTIL" (8) + '\0' */

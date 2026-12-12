@@ -341,3 +341,91 @@ int lerDia(const char *pergunta, time_t *resultado)
         return 1;
     }
 }
+
+/* Pede o nome de um ficheiro de texto ate ser valido:
+   - tira os espacos no inicio e no fim;
+   - nao pode ficar vazio nem ter CARACTERES_PROIBIDOS (assim o ficheiro fica sempre
+     na pasta do programa e o nome serve em Windows e em Mac);
+   - se nao acabar em ".txt", acrescenta-o (assim nunca se escreve por cima de um
+     ficheiro do programa, como o codigo-fonte ou os .bin);
+   - o nome final tem de caber em 'tamanho' caracteres (com o '\0').
+   Devolve 1 e guarda o nome em 'nome'; devolve 0 se a entrada terminar (EOF). */
+int lerNomeFicheiro(const char *pergunta, char nome[], int tamanho)
+{
+    char linha[TAM_LINHA] = "";
+    int inicio = 0;       /* posicao do primeiro caracter que nao e espaco */
+    int fim = 0;          /* posicao a seguir ao ultimo caracter que nao e espaco */
+    int comprimento = 0;
+    int extensao = (int) strlen(EXTENSAO_TXT);
+    int temExtensao = 0;  /* 1 se o nome ja acaba em ".txt" (maiusculas ou minusculas) */
+    int i = 0;
+
+    /* valida os parametros */
+    if (pergunta == NULL || nome == NULL || tamanho <= extensao + 1) {
+        return 0;
+    }
+
+    /* repete ate o nome ser valido */
+    while (1) {
+        printf("%s", pergunta);
+
+        /* fim da entrada: nao ha mais nada para ler */
+        if (!lerLinha(linha, TAM_LINHA)) {
+            return 0;
+        }
+
+        /* tira os espacos (e o '\n') do inicio e do fim da linha */
+        inicio = 0;
+        fim = (int) strlen(linha);
+        /* avanca o inicio enquanto houver espacos */
+        while (inicio < fim && isspace((unsigned char) linha[inicio])) {
+            inicio++;
+        }
+        /* recua o fim enquanto houver espacos ou mudancas de linha */
+        while (fim > inicio && isspace((unsigned char) linha[fim - 1])) {
+            fim--;
+        }
+        linha[fim] = '\0';
+        comprimento = fim - inicio;
+
+        /* o nome nao pode ficar vazio */
+        if (comprimento == 0) {
+            printf("O nome nao pode ficar vazio.\n");
+            continue;
+        }
+
+        /* nao pode ter caracteres proibidos */
+        if (strpbrk(&linha[inicio], CARACTERES_PROIBIDOS) != NULL) {
+            printf("O nome nao pode ter nenhum destes caracteres: %s\n", CARACTERES_PROIBIDOS);
+            continue;
+        }
+
+        /* verifica se ja acaba em ".txt", sem distinguir maiusculas de minusculas */
+        temExtensao = 0;
+        /* so pode ter a extensao se for mais comprido do que ela */
+        if (comprimento > extensao) {
+            temExtensao = 1;
+            /* compara letra a letra as ultimas letras com ".txt" */
+            for (i = 0; i < extensao; i++) {
+                /* esta letra nao coincide */
+                if (tolower((unsigned char) linha[fim - extensao + i]) != EXTENSAO_TXT[i]) {
+                    temExtensao = 0;
+                }
+            }
+        }
+
+        /* o nome final (com a extensao, se for acrescentada) tem de caber */
+        if (comprimento + (temExtensao ? 0 : extensao) >= tamanho) {
+            printf("O nome e demasiado comprido (maximo %d caracteres).\n",
+                   tamanho - 1 - extensao);
+            continue;
+        }
+
+        strcpy(nome, &linha[inicio]);
+        /* acrescenta ".txt" se o utilizador nao o escreveu */
+        if (!temExtensao) {
+            strcat(nome, EXTENSAO_TXT);
+        }
+        return 1;
+    }
+}

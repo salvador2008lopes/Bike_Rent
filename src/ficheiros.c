@@ -419,3 +419,91 @@ int lerAlugueresBin(const char *nomeFicheiro, ListaAlugueres *lista)
     lista->capacidade = num;
     return 1;
 }
+
+/* ===================== Gravar listagens em .txt (funcionalidade 16) ===================== */
+
+/* Depois de uma listagem ser mostrada, pergunta se o utilizador a quer gravar.
+   Se sim, pede o nome do ficheiro (ver lerNomeFicheiro); se o ficheiro ja existir,
+   pede confirmacao antes de o substituir. Abre o ficheiro para escrita e escreve
+   uma linha a dizer quando foi gravado.
+   Devolve o ficheiro aberto (o nome fica em 'nome'), ou NULL se o utilizador nao
+   quiser gravar ou se nao for possivel criar o ficheiro. */
+FILE *abrirFicheiroListagem(char nome[], int tamanho)
+{
+    FILE *f = NULL;
+    char agora[TAM_DATA] = "";
+
+    /* valida os parametros */
+    if (nome == NULL || tamanho <= 0) {
+        return NULL;
+    }
+
+    /* o utilizador nao quer gravar (ou a entrada terminou) */
+    if (lerLetra("\nGravar esta listagem num ficheiro de texto? (s/n): ",
+                 RESPOSTAS_SIM_NAO) != RESPOSTA_SIM) {
+        return NULL;
+    }
+
+    /* repete ate ter um nome que possa ser usado */
+    while (1) {
+        /* a entrada terminou antes de indicar o nome */
+        if (!lerNomeFicheiro("Nome do ficheiro (ex.: listagem.txt): ", nome, tamanho)) {
+            return NULL;
+        }
+
+        f = fopen(nome, "r");
+        /* o ficheiro ainda nao existe: pode ser criado */
+        if (f == NULL) {
+            break;
+        }
+        fclose(f);
+        f = NULL;
+
+        printf("O ficheiro %s ja existe.\n", nome);
+        /* ja existe: so se escreve por cima se o utilizador confirmar */
+        if (lerLetra("Substituir? (s/n): ", RESPOSTAS_SIM_NAO) == RESPOSTA_SIM) {
+            break;
+        }
+    }
+
+    f = fopen(nome, "w");
+    /* nao foi possivel criar o ficheiro (ex.: sem permissao na pasta) */
+    if (f == NULL) {
+        printf("Erro: nao foi possivel criar o ficheiro %s.\n", nome);
+        return NULL;
+    }
+
+    formatarData(time(NULL), agora, TAM_DATA);
+    fprintf(f, "BikeRent - listagem gravada em %s\n", agora);
+    return f;
+}
+
+/* Fecha um ficheiro de listagem e confirma que tudo foi escrito.
+   Devolve 1 se a listagem ficou gravada, 0 se houve algum erro. */
+int fecharFicheiroListagem(FILE *f, const char *nome)
+{
+    int ok = 1;
+
+    /* sem ficheiro nao ha nada para fechar */
+    if (f == NULL) {
+        return 0;
+    }
+
+    /* ferror indica se alguma escrita falhou */
+    if (ferror(f)) {
+        ok = 0;
+    }
+    /* o fclose tambem pode falhar (e nele que o resto dos dados e escrito no disco) */
+    if (fclose(f) != 0) {
+        ok = 0;
+    }
+
+    /* informa o utilizador do resultado */
+    if (ok) {
+        printf("Listagem gravada em %s\n", nome != NULL ? nome : "(ficheiro)");
+    } else {
+        printf("Erro: a listagem nao ficou gravada corretamente em %s\n",
+               nome != NULL ? nome : "(ficheiro)");
+    }
+    return ok;
+}

@@ -141,10 +141,34 @@ Os valores estão definidos como constantes em `include/constantes.h` (nenhum n�
 - A soma é feita num `double`, para não acumular erros de arredondamento com muitos valores.
 - Mostra também quantos alugueres foram somados. Fica em `estatisticas.c`, onde vão ficar também as funcionalidades 14 e 15.
 
+### Tipo mais alugado (funcionalidade 14)
+- Pede um intervalo de datas (as duas incluídas), como na funcionalidade 13.
+- Decisão: conta os alugueres cujo **levantamento** foi no intervalo, terminados ou em curso (a bicicleta foi alugada nos dois casos). Os cancelados não contam.
+- Mostra quantos alugueres teve cada tipo e o total, e depois o tipo mais alugado. Se houver **empate**, mostra todos os tipos empatados ("Tipos mais alugados (empate): ESTRADA, ELETRICA (2 aluguer(es) cada)"). Escolher só um deles seria arbitrário. Sem alugueres no intervalo, diz que não há tipo mais alugado.
+
+### Duração média (funcionalidade 15)
+- Só contam os alugueres **terminados** (o enunciado diz "já terminados"): os em curso ainda não têm duração final e os cancelados não aconteceram.
+- A duração é o tempo **real** entre o levantamento e a devolução, em minutos, e não as horas faturadas (essas são arredondadas por excesso).
+- Mostra, por tipo, quantos alugueres terminados há e a média com uma casa decimal, e uma linha "Geral" com todos. A média geral é a soma de todas as durações a dividir pelo número de alugueres, e não a média das médias dos tipos (que daria um resultado errado quando os tipos têm números diferentes de alugueres). Um tipo sem alugueres terminados mostra "-" (não se divide por zero).
+
+### Gravar listagens em ficheiros de texto (funcionalidade 16)
+- Depois de **cada** listagem ou resultado (funcionalidades 10 a 15), o programa pergunta "Gravar esta listagem num ficheiro de texto? (s/n)".
+- Cada listagem tem uma função `escrever...(FILE *f, ...)` que escreve o conteúdo. É chamada uma vez com `stdout` (ecrã) e, se o utilizador quiser gravar, outra vez com o ficheiro. Assim o ficheiro tem exatamente o que apareceu no ecrã, e o código não se repete.
+- Na funcionalidade 10 o ficheiro tem a lista **completa** das 70 bicicletas, sem paginação (a paginação só faz sentido no ecrã).
+- O ficheiro começa com a linha "BikeRent - listagem gravada em dd/mm/aaaa hh:mm".
+- Nome do ficheiro (`lerNomeFicheiro`):
+  - tiram-se os espaços do início e do fim; não pode ficar vazio;
+  - não pode ter `/ \ : * ? " < > |`. Assim o ficheiro fica sempre na pasta do programa e o nome é válido em Windows e em Mac;
+  - se não acabar em `.txt` (maiúsculas ou minúsculas), o `.txt` é acrescentado. Assim nunca se escreve por cima de um ficheiro do programa (código-fonte, `.bin`);
+  - no máximo 59 caracteres mais o `.txt`.
+- Se o ficheiro já existir, pergunta se o quer substituir; se não, pede outro nome.
+- Erros de escrita são detetados (`ferror` e o resultado do `fclose`) e o utilizador é avisado. Se o ficheiro não puder ser criado (por exemplo, o nome é de uma pasta), também.
+
 ### Leitura de datas
 - `criarInstante` valida e converte dia, mês, ano, hora e minuto (comparando com o resultado do `mktime`). É usada por `lerDataHora` (levantamento e devolução) e por `lerDia` (funcionalidades 11 e 13), para não repetir código.
 
-### Testes automáticos (funcionalidades 1 a 13)
+### Testes automáticos (funcionalidades 1 a 16)
+- Funcionalidades 14 a 16: 37 testes com 8 alugueres de durações conhecidas em 3 dias. Verificam o tipo mais alugado em 5 intervalos (incluindo um empate e um intervalo vazio), as médias de cada tipo e a geral (180,0 / 52,5 / 20,0 / - / 84,2), e a gravação: o ficheiro tem o mesmo conteúdo do ecrã, as 6 listagens são gravadas, nome vazio, com barras, comprido, com espaços, ficheiro já existente (não substituir / substituir), erro ao criar, e fim da entrada a meio.
 - Funcionalidades 11 a 13: 18 testes com alugueres de datas conhecidas em 3 dias seguidos (um aluguer que atravessa a meia-noite, um em curso, um cancelado). Verificam quem aparece em cada dia e os totais de cada intervalo (3,80 / 2,00 / 8,80 / 0,00), dias inválidos, data final anterior à inicial e fim da entrada.
 - Funcionalidades 1 a 10: 45 testes de uso com entradas preparadas (tudo o que está nestas notas, incluindo fim da entrada a meio de cada submenu), mais os 7 casos de preço com levantamento e devolução com data. Todos passam com gcc e com clang, sem avisos (`-Wall -Wextra -pedantic -std=c99`), e com o AddressSanitizer (sem acessos fora da memória nem fugas).
 
@@ -211,9 +235,9 @@ Os campos `motivo` e `desde` foram acrescentados nas funcionalidades 8–10. Os 
 | 11 | Alugueres de um dia | Feito e testado: alugueres com levantamento nesse dia (Enter = hoje), terminados e em curso; cancelados não contam |
 | 12 | Alugueres em curso | Feito e testado: bicicletas por devolver, com a duração até agora |
 | 13 | Total faturado entre datas | Feito e testado: soma dos alugueres terminados com devolução entre as duas datas (incluídas) |
-| 14 | Tipo mais alugado num intervalo | Por fazer |
-| 15 | Duração média (geral e por tipo) | Por fazer |
-| 16 | Gravar listagem em .txt | Por fazer |
+| 14 | Tipo mais alugado num intervalo | Feito e testado: contagem por tipo dos alugueres levantados no intervalo; empates mostram todos os tipos |
+| 15 | Duração média (geral e por tipo) | Feito e testado: média em minutos dos alugueres terminados, por tipo e geral |
+| 16 | Gravar listagem em .txt | Feito e testado: depois de cada listagem/resultado (funcionalidades 10 a 15) pergunta se quer gravar; nome escolhido pelo utilizador |
 | 17 | Gravar binários ao sair | Parcial: frota e alugueres gravados ao sair; falta "gravar quando solicitado" (opção no menu) |
 
 ## 6. Casos de teste para a regra de preços (todos confirmados no programa)

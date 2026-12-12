@@ -3,6 +3,7 @@
 #include "../include/listagens.h"
 #include <time.h>
 #include "../include/utils.h"
+#include "../include/ficheiros.h"
 
 /* ===================== Listagem de bicicletas (funcionalidade 10) ===================== */
 
@@ -29,9 +30,45 @@ void escreverBicicleta(FILE *f, const Bicicleta *b)
             descricaoEstadoBicicleta(b->estado), descricaoMotivo(b->motivo));
 }
 
+/* Escreve a lista completa das bicicletas (sem paginacao) em f, com titulo e total.
+   E o que fica no ficheiro quando o utilizador grava a listagem da funcionalidade 10. */
+void escreverListaBicicletas(FILE *f, Bicicleta frota[], int numBicicletas)
+{
+    int i = 0;
+
+    /* sem destino ou sem frota nao ha nada para escrever */
+    if (f == NULL || frota == NULL || numBicicletas < 0) {
+        return;
+    }
+
+    fprintf(f, "\n===== Bicicletas da frota =====\n");
+    escreverCabecalhoBicicletas(f);
+    /* uma linha por bicicleta */
+    for (i = 0; i < numBicicletas; i++) {
+        escreverBicicleta(f, &frota[i]);
+    }
+    fprintf(f, "Total: %d bicicleta(s).\n", numBicicletas);
+}
+
+/* Funcionalidade 16: pergunta se o utilizador quer gravar a listagem e, se sim,
+   escreve a lista completa das bicicletas no ficheiro escolhido. */
+static void gravarListaBicicletas(Bicicleta frota[], int numBicicletas)
+{
+    char nome[TAM_NOME_FICHEIRO] = "";
+    FILE *f = abrirFicheiroListagem(nome, TAM_NOME_FICHEIRO);
+
+    /* o utilizador nao quis gravar ou nao foi possivel criar o ficheiro */
+    if (f == NULL) {
+        return;
+    }
+    escreverListaBicicletas(f, frota, numBicicletas);
+    fecharFicheiroListagem(f, nome);
+}
+
 /* Funcionalidade 10: lista todas as bicicletas e o respetivo estado, com paginacao
    (LINHAS_POR_PAGINA bicicletas de cada vez). O utilizador navega com
    s = pagina seguinte, a = pagina anterior, v = voltar ao menu.
+   No fim oferece gravar a listagem completa num ficheiro de texto (funcionalidade 16).
    Devolve o numero de paginas da listagem (0 se nao houver bicicletas). */
 int listarBicicletas(Bicicleta frota[], int numBicicletas)
 {
@@ -102,6 +139,10 @@ int listarBicicletas(Bicicleta frota[], int numBicicletas)
         }
     } while (escolha == PAGINA_SEGUINTE || escolha == PAGINA_ANTERIOR);
 
+    /* so pergunta se quer gravar se a entrada nao terminou a meio da navegacao */
+    if (escolha != SEM_RESPOSTA) {
+        gravarListaBicicletas(frota, numBicicletas);
+    }
     return numPaginas;
 }
 
@@ -161,18 +202,58 @@ void escreverAluguer(FILE *f, const Aluguer *a, time_t agora)
             nomeTipo(a->tipo), inicio, fim, duracao, valor, descricaoEstadoAluguer(a->estado));
 }
 
-/* Funcionalidade 11: lista os alugueres realizados num dia escolhido pelo utilizador
-   (Enter = hoje). Conta como realizado nesse dia um aluguer cujo levantamento (inicio)
-   foi nesse dia, esteja ja terminado ou ainda em curso. Os cancelados nao contam:
-   foram registados por engano, o aluguer nao se realizou.
+/* Escreve em f os alugueres realizados no dia [inicioDia, fimDia), com titulo e total.
+   Conta como realizado nesse dia um aluguer cujo levantamento (inicio) foi nesse dia,
+   esteja ja terminado ou ainda em curso. Os cancelados nao contam: foram registados
+   por engano, o aluguer nao se realizou.
+   Devolve o numero de alugueres escritos. */
+int escreverAlugueresDia(FILE *f, const ListaAlugueres *lista, time_t inicioDia, time_t fimDia,
+                         time_t agora)
+{
+    char texto[TAM_DATA] = "";
+    int i = 0;
+    int total = 0;
+
+    /* sem destino ou sem lista nao ha nada para escrever */
+    if (f == NULL || lista == NULL) {
+        return 0;
+    }
+
+    formatarDia(inicioDia, texto, TAM_DATA);
+    fprintf(f, "\n===== Alugueres de %s =====\n", texto);
+    /* percorre todos os alugueres e escreve os que comecaram nesse dia */
+    for (i = 0; i < lista->num; i++) {
+        /* nao cancelado e com inicio dentro do dia [inicioDia, fimDia) */
+        if (lista->v[i].estado != ALUGUER_CANCELADO &&
+            lista->v[i].inicio >= inicioDia && lista->v[i].inicio < fimDia) {
+            /* o cabecalho so aparece se houver pelo menos um aluguer */
+            if (total == 0) {
+                escreverCabecalhoAlugueres(f);
+            }
+            escreverAluguer(f, &lista->v[i], agora);
+            total++;
+        }
+    }
+
+    /* escreve o resumo (ou que nao houve nenhum) */
+    if (total == 0) {
+        fprintf(f, "Nenhum aluguer nesse dia.\n");
+    } else {
+        fprintf(f, "Total: %d aluguer(es).\n", total);
+    }
+    return total;
+}
+
+/* Funcionalidade 11: pede um dia (Enter = hoje), mostra os alugueres realizados
+   nesse dia e oferece gravar a listagem num ficheiro de texto (funcionalidade 16).
    Devolve o numero de alugueres listados. */
 int listarAlugueresDia(const ListaAlugueres *lista)
 {
     time_t inicioDia = 0;    /* 00:00 do dia escolhido */
     time_t fimDia = 0;       /* 00:00 do dia seguinte (fica de fora) */
-    time_t agora = time(NULL);
-    char texto[TAM_DATA] = "";
-    int i = 0;
+    time_t agora = 0;        /* o mesmo instante no ecra e no ficheiro */
+    char nome[TAM_NOME_FICHEIRO] = "";
+    FILE *f = NULL;
     int total = 0;
 
     /* valida o parametro recebido */
@@ -185,39 +266,63 @@ int listarAlugueresDia(const ListaAlugueres *lista)
         return 0;
     }
     fimDia = inicioDiaSeguinte(inicioDia);
-    formatarDia(inicioDia, texto, TAM_DATA);
+    agora = time(NULL);
 
-    printf("\n===== Alugueres de %s =====\n", texto);
-    /* percorre todos os alugueres e mostra os que comecaram nesse dia */
-    for (i = 0; i < lista->num; i++) {
-        /* nao cancelado e com inicio dentro do dia [inicioDia, fimDia) */
-        if (lista->v[i].estado != ALUGUER_CANCELADO &&
-            lista->v[i].inicio >= inicioDia && lista->v[i].inicio < fimDia) {
-            /* o cabecalho so aparece se houver pelo menos um aluguer */
-            if (total == 0) {
-                escreverCabecalhoAlugueres(stdout);
-            }
-            escreverAluguer(stdout, &lista->v[i], agora);
-            total++;
-        }
-    }
+    total = escreverAlugueresDia(stdout, lista, inicioDia, fimDia, agora);
 
-    /* mostra o resumo (ou que nao houve nenhum) */
-    if (total == 0) {
-        printf("Nenhum aluguer nesse dia.\n");
-    } else {
-        printf("Total: %d aluguer(es).\n", total);
+    f = abrirFicheiroListagem(nome, TAM_NOME_FICHEIRO);
+    /* o utilizador quis gravar e o ficheiro foi criado */
+    if (f != NULL) {
+        escreverAlugueresDia(f, lista, inicioDia, fimDia, agora);
+        fecharFicheiroListagem(f, nome);
     }
     return total;
 }
 
-/* Funcionalidade 12: lista os alugueres ainda em curso (bicicletas por devolver),
-   com a duracao ate agora.
+/* Escreve em f os alugueres ainda em curso (bicicletas por devolver), com a duracao
+   ate 'agora', com titulo e total.
+   Devolve o numero de alugueres escritos. */
+int escreverAlugueresEmCurso(FILE *f, const ListaAlugueres *lista, time_t agora)
+{
+    int i = 0;
+    int total = 0;
+
+    /* sem destino ou sem lista nao ha nada para escrever */
+    if (f == NULL || lista == NULL) {
+        return 0;
+    }
+
+    fprintf(f, "\n===== Alugueres em curso (bicicletas por devolver) =====\n");
+    /* percorre todos os alugueres e escreve os que estao em curso */
+    for (i = 0; i < lista->num; i++) {
+        /* so interessam os alugueres em curso */
+        if (lista->v[i].estado == ALUGUER_EM_CURSO) {
+            /* o cabecalho so aparece se houver pelo menos um aluguer */
+            if (total == 0) {
+                escreverCabecalhoAlugueres(f);
+            }
+            escreverAluguer(f, &lista->v[i], agora);
+            total++;
+        }
+    }
+
+    /* escreve o resumo (ou que nao ha nenhum) */
+    if (total == 0) {
+        fprintf(f, "Nao ha alugueres em curso.\n");
+    } else {
+        fprintf(f, "Total: %d bicicleta(s) por devolver.\n", total);
+    }
+    return total;
+}
+
+/* Funcionalidade 12: mostra os alugueres em curso e oferece gravar a listagem
+   num ficheiro de texto (funcionalidade 16).
    Devolve o numero de alugueres listados. */
 int listarAlugueresEmCurso(const ListaAlugueres *lista)
 {
-    time_t agora = time(NULL);
-    int i = 0;
+    time_t agora = time(NULL);   /* o mesmo instante no ecra e no ficheiro */
+    char nome[TAM_NOME_FICHEIRO] = "";
+    FILE *f = NULL;
     int total = 0;
 
     /* valida o parametro recebido */
@@ -225,25 +330,13 @@ int listarAlugueresEmCurso(const ListaAlugueres *lista)
         return 0;
     }
 
-    printf("\n===== Alugueres em curso (bicicletas por devolver) =====\n");
-    /* percorre todos os alugueres e mostra os que estao em curso */
-    for (i = 0; i < lista->num; i++) {
-        /* so interessam os alugueres em curso */
-        if (lista->v[i].estado == ALUGUER_EM_CURSO) {
-            /* o cabecalho so aparece se houver pelo menos um aluguer */
-            if (total == 0) {
-                escreverCabecalhoAlugueres(stdout);
-            }
-            escreverAluguer(stdout, &lista->v[i], agora);
-            total++;
-        }
-    }
+    total = escreverAlugueresEmCurso(stdout, lista, agora);
 
-    /* mostra o resumo (ou que nao ha nenhum) */
-    if (total == 0) {
-        printf("Nao ha alugueres em curso.\n");
-    } else {
-        printf("Total: %d bicicleta(s) por devolver.\n", total);
+    f = abrirFicheiroListagem(nome, TAM_NOME_FICHEIRO);
+    /* o utilizador quis gravar e o ficheiro foi criado */
+    if (f != NULL) {
+        escreverAlugueresEmCurso(f, lista, agora);
+        fecharFicheiroListagem(f, nome);
     }
     return total;
 }

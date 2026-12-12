@@ -28,6 +28,8 @@ static int menuPrincipal(Bicicleta frota[], int numBicicletas)
     printf("%d. Alugueres de um dia\n", OPCAO_ALUGUERES_DIA);
     printf("%d. Alugueres em curso\n", OPCAO_ALUGUERES_EM_CURSO);
     printf("%d. Total faturado entre duas datas\n", OPCAO_TOTAL_FATURADO);
+    printf("%d. Tipo de bicicleta mais alugado\n", OPCAO_TIPO_MAIS_ALUGADO);
+    printf("%d. Duracao media dos alugueres\n", OPCAO_DURACAO_MEDIA);
     printf("%d. Sair\n", OPCAO_SAIR);
     printf("==========================================\n");
 
@@ -133,6 +135,12 @@ int main(void)
                 break;
             case OPCAO_TOTAL_FATURADO:
                 mostrarTotalFaturado(&alugueres);
+                break;
+            case OPCAO_TIPO_MAIS_ALUGADO:
+                mostrarTipoMaisAlugado(&alugueres);
+                break;
+            case OPCAO_DURACAO_MEDIA:
+                mostrarDuracaoMedia(&alugueres);
                 break;
             case OPCAO_SAIR:
                 printf("A gravar os dados...\n");
