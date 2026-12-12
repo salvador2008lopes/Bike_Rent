@@ -6,7 +6,9 @@
 int tipoParaIndice(const char *nome);
 const char *nomeTipo(int tipo);
 int estadoValido(char estado);
+int estadoAluguerValido(char estado);
 
+int lerLinha(char linha[], int tamanho);
 int lerInteiro(const char *pergunta, int min, int max);
 void formatarData(time_t instante, char texto[], int tamanho);
 int lerDataHora(const char *pergunta, time_t minimo, time_t *resultado);

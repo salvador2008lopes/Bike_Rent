@@ -39,6 +39,39 @@ int estadoValido(char estado)
     return estado == ESTADO_DISPONIVEL || estado == ESTADO_ALUGADA || estado == ESTADO_MANUTENCAO;
 }
 
+/* Devolve 1 se o estado de um aluguer for 'C', 'T' ou 'X', 0 caso contrario */
+int estadoAluguerValido(char estado)
+{
+    return estado == ALUGUER_EM_CURSO || estado == ALUGUER_TERMINADO || estado == ALUGUER_CANCELADO;
+}
+
+/* Le uma linha do teclado para 'linha' (com fgets).
+   Se a linha escrita for maior do que o vetor, descarta o resto, para que
+   nao seja lido como se fosse a resposta seguinte.
+   Devolve 1 se leu uma linha, 0 se a entrada terminou (EOF). */
+int lerLinha(char linha[], int tamanho)
+{
+    int c = 0;
+
+    /* valida os parametros */
+    if (linha == NULL || tamanho <= 0) {
+        return 0;
+    }
+
+    /* fim da entrada: nao ha mais nada para ler */
+    if (fgets(linha, tamanho, stdin) == NULL) {
+        return 0;
+    }
+
+    /* sem '\n' no fim, a linha nao coube toda: descarta o resto ate ao fim da linha */
+    if (strchr(linha, '\n') == NULL) {
+        do {
+            c = getchar();
+        } while (c != '\n' && c != EOF);
+    }
+    return 1;
+}
+
 /* Pede um numero inteiro ao utilizador ate ele escrever um valor entre min e max.
    Le a linha inteira com fgets, para que texto invalido (ex.: "abc") nao fique
    no buffer do teclado. Se a entrada terminar (EOF), devolve min. */
@@ -53,7 +86,7 @@ int lerInteiro(const char *pergunta, int min, int max)
         printf("%s", pergunta);
 
         /* fim da entrada: nao ha mais nada para ler */
-        if (fgets(linha, TAM_LINHA, stdin) == NULL) {
+        if (!lerLinha(linha, TAM_LINHA)) {
             return min;
         }
 
@@ -101,7 +134,7 @@ int lerDataHora(const char *pergunta, time_t minimo, time_t *resultado)
         printf("%s", pergunta);
 
         /* fim da entrada: nao ha mais nada para ler */
-        if (fgets(linha, TAM_LINHA, stdin) == NULL) {
+        if (!lerLinha(linha, TAM_LINHA)) {
             return 0;
         }
 

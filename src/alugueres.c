@@ -168,25 +168,30 @@ void mostrarTalaoLevantamento(const Aluguer *aluguer, Tarifa tarifario[])
 
 /* ===================== Devolucao (funcionalidade 6) ===================== */
 
-/* Na instalacao, cria um aluguer em curso para cada bicicleta que ja vem
-   com estado 'A' no ficheiro, com inicio na data/hora da instalacao.
+/* Cria um aluguer em curso, com inicio no momento atual, para cada bicicleta
+   alugada ('A') que ainda nao tenha nenhum aluguer em curso:
+   - na instalacao, sao as bicicletas que ja vem com estado 'A' no ficheiro;
+   - nas sessoes seguintes, so acontece se o alugueres.bin se perdeu ou estava
+     corrompido.
    Assim todas as bicicletas alugadas tem um aluguer e podem ser devolvidas.
-   Devolve 1 se correu bem, 0 se faltou memoria. */
-int criarAlugueresInstalacao(Bicicleta frota[], int numBicicletas, ListaAlugueres *lista)
+   Devolve o numero de alugueres criados, ou -1 se faltou memoria. */
+int criarAlugueresEmFalta(Bicicleta frota[], int numBicicletas, ListaAlugueres *lista)
 {
     int i = 0;
-    time_t agora = time(NULL);   /* todos estes alugueres comecam no momento da instalacao */
+    int criados = 0;
+    time_t agora = time(NULL);   /* todos estes alugueres comecam agora */
     Aluguer novo = {0};
 
     /* valida os parametros recebidos */
     if (frota == NULL || lista == NULL || numBicicletas < 0) {
-        return 0;
+        return -1;
     }
 
-    /* percorre a frota a procura das bicicletas ja alugadas */
+    /* percorre a frota a procura das bicicletas alugadas */
     for (i = 0; i < numBicicletas; i++) {
-        /* so as bicicletas alugadas precisam de um aluguer */
-        if (frota[i].estado == ESTADO_ALUGADA) {
+        /* so as bicicletas alugadas sem aluguer em curso precisam de um aluguer */
+        if (frota[i].estado == ESTADO_ALUGADA &&
+            procurarAluguerEmCurso(lista, frota[i].id) == NAO_ENCONTRADO) {
             novo.numero = proximoNumeroAluguer(lista);
             novo.idBicicleta = frota[i].id;
             novo.tipo = frota[i].tipo;
@@ -197,11 +202,12 @@ int criarAlugueresInstalacao(Bicicleta frota[], int numBicicletas, ListaAluguere
 
             /* sem memoria nao vale a pena continuar */
             if (!adicionarAluguer(lista, novo)) {
-                return 0;
+                return -1;
             }
+            criados++;
         }
     }
-    return 1;
+    return criados;
 }
 
 /* Procura o aluguer em curso da bicicleta indicada.
@@ -393,4 +399,145 @@ void mostrarTalaoDevolucao(const Aluguer *aluguer, Tarifa tarifario[])
 
     printf("TOTAL A PAGAR:   %.2f EUR\n", aluguer->valor);
     printf("==========================================\n");
+}
+
+/* ===================== Consulta (funcionalidade 7) ===================== */
+
+/* Procura o aluguer com o numero indicado.
+   Devolve a sua posicao na lista, ou NAO_ENCONTRADO se nao existir. */
+int procurarAluguerPorNumero(const ListaAlugueres *lista, int numero)
+{
+    int i = 0;
+
+    /* sem lista ou com numero invalido nao ha nada a procurar */
+    if (lista == NULL || numero < PRIMEIRO_ALUGUER) {
+        return NAO_ENCONTRADO;
+    }
+
+    /* percorre os alugueres ate encontrar o numero pedido */
+    for (i = 0; i < lista->num; i++) {
+        /* e este o aluguer procurado */
+        if (lista->v[i].numero == numero) {
+            return i;
+        }
+    }
+    return NAO_ENCONTRADO;
+}
+
+/* Devolve o estado de um aluguer escrito por extenso ('C', 'T' ou 'X') */
+const char *descricaoEstadoAluguer(char estado)
+{
+    /* escolhe o texto de acordo com o estado */
+    switch (estado) {
+        case ALUGUER_EM_CURSO:
+            return "Em curso";
+        case ALUGUER_TERMINADO:
+            return "Terminado";
+        case ALUGUER_CANCELADO:
+            return "Cancelado";
+        default:
+            return "?";
+    }
+}
+
+/* Mostra todos os dados de um aluguer, qualquer que seja o seu estado.
+   - terminado: fim, duracao, horas faturadas e valor pago;
+   - em curso: duracao ate agora e o valor que pagaria se devolvesse agora;
+   - cancelado: so os dados do levantamento (nao ha nada a pagar). */
+void mostrarAluguer(const Aluguer *aluguer, Tarifa tarifario[])
+{
+    char inicio[TAM_DATA] = "";
+    char fim[TAM_DATA] = "";
+    time_t ate = 0;     /* fim do aluguer, ou agora se ainda estiver em curso */
+    long minutos = 0;   /* duracao em minutos */
+    int horas = 0;      /* horas faturadas (arredondadas por excesso) */
+
+    /* sem aluguer ou com tipo invalido nao ha nada para mostrar */
+    if (aluguer == NULL || tarifario == NULL || aluguer->tipo < 0 || aluguer->tipo >= NUM_TIPOS) {
+        return;
+    }
+
+    formatarData(aluguer->inicio, inicio, TAM_DATA);
+
+    printf("\n================ ALUGUER ================\n");
+    printf("Aluguer n.:      %d\n", aluguer->numero);
+    printf("Estado:          %s\n", descricaoEstadoAluguer(aluguer->estado));
+    printf("Bicicleta:       %d (%s)\n", aluguer->idBicicleta, nomeTipo(aluguer->tipo));
+    printf("Inicio:          %s\n", inicio);
+
+    /* um aluguer cancelado nao tem duracao nem valor */
+    if (aluguer->estado == ALUGUER_CANCELADO) {
+        printf("Valor:           0.00 EUR (aluguer cancelado)\n");
+        printf("=========================================\n");
+        return;
+    }
+
+    /* terminado: usa a data de devolucao; em curso: conta ate agora */
+    if (aluguer->estado == ALUGUER_TERMINADO) {
+        ate = aluguer->fim;
+        formatarData(aluguer->fim, fim, TAM_DATA);
+        printf("Fim:             %s\n", fim);
+    } else {
+        ate = time(NULL);
+        printf("Fim:             (ainda nao devolvida)\n");
+    }
+
+    /* o relogio pode estar atrasado em relacao ao inicio: a duracao nunca e negativa */
+    minutos = (long) difftime(ate, aluguer->inicio) / SEGUNDOS_POR_MINUTO;
+    if (minutos < 0) {
+        minutos = 0;
+    }
+    horas = horasFaturadas(aluguer->inicio, ate);
+
+    printf("Duracao:         %ldh %02ldmin%s\n", minutos / MINUTOS_POR_HORA,
+           minutos % MINUTOS_POR_HORA,
+           aluguer->estado == ALUGUER_EM_CURSO ? " (ate agora)" : "");
+    printf("Horas faturadas: %d\n", horas);
+
+    /* terminado: valor pago; em curso: estimativa se fosse devolvida agora */
+    if (aluguer->estado == ALUGUER_TERMINADO) {
+        printf("Valor pago:      %.2f EUR\n", aluguer->valor);
+    } else {
+        printf("Valor se devolver agora: %.2f EUR\n",
+               calcularValor(tarifario[aluguer->tipo], horas));
+    }
+    printf("=========================================\n");
+}
+
+/* Funcionalidade 7: pede o numero de um aluguer (em curso ou ja terminado)
+   e mostra os seus dados.
+   Devolve 1 se mostrou um aluguer, 0 caso contrario. */
+int consultarAluguer(const ListaAlugueres *lista, Tarifa tarifario[])
+{
+    int numero = 0;
+    int pos = NAO_ENCONTRADO;   /* posicao do aluguer na lista */
+
+    /* valida os parametros recebidos */
+    if (lista == NULL || tarifario == NULL) {
+        return 0;
+    }
+
+    /* sem alugueres nao ha nada para consultar */
+    if (lista->num == 0) {
+        printf("Ainda nao ha alugueres registados.\n");
+        return 0;
+    }
+
+    printf("\nAlugueres registados: n. %d a %d\n",
+           lista->v[0].numero, lista->v[lista->num - 1].numero);
+    numero = lerInteiro("Numero do aluguer (0 = voltar): ", OPCAO_VOLTAR, INT_MAX);
+    /* o utilizador escolheu voltar ao menu */
+    if (numero == OPCAO_VOLTAR) {
+        return 0;
+    }
+
+    pos = procurarAluguerPorNumero(lista, numero);
+    /* nao existe nenhum aluguer com esse numero */
+    if (pos == NAO_ENCONTRADO) {
+        printf("Nao existe nenhum aluguer com o numero %d.\n", numero);
+        return 0;
+    }
+
+    mostrarAluguer(&lista->v[pos], tarifario);
+    return 1;
 }

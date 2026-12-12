@@ -57,7 +57,8 @@
 #define OPCAO_SAIR 0
 #define OPCAO_LEVANTAMENTO 1
 #define OPCAO_DEVOLUCAO 2
-#define OPCAO_MAX OPCAO_DEVOLUCAO   /* maior opcao valida (aumenta com novas funcionalidades) */
+#define OPCAO_CONSULTA 3
+#define OPCAO_MAX OPCAO_CONSULTA   /* maior opcao valida (aumenta com novas funcionalidades) */
 
 /* ---- Escolha do tipo no levantamento ---- */
 #define OPCAO_VOLTAR 0       /* 0 = voltar ao menu sem alugar */

@@ -58,7 +58,7 @@ Os valores estão definidos como constantes em `include/constantes.h` (nenhum n�
 - O número do aluguer é sequencial: o do último aluguer + 1 (o primeiro é 1). Como os alugueres nunca são apagados (os cancelados ficam com estado `X`), o número nunca se repete.
 - A bicicleta só passa a `A` depois de o aluguer ficar guardado na lista; se faltar memória, nada muda.
 - O tipo também fica guardado no aluguer, para as estatísticas (funcionalidades 14 e 15) não dependerem da frota.
-- As bicicletas que já vêm com estado `A` no ficheiro de instalação não traziam aluguer associado (o enunciado não dá esses dados). Decisão: na instalação cria-se um aluguer em curso para cada uma, com início na data/hora da instalação (`criarAlugueresInstalacao`). Assim todas as bicicletas alugadas podem ser devolvidas e aparecem nos alugueres em curso. Por isso, numa instalação nova, os alugueres 1 a 22 são estas bicicletas e o primeiro levantamento feito na loja é o n.º 23.
+- As bicicletas que já vêm com estado `A` no ficheiro de instalação não traziam aluguer associado (o enunciado não dá esses dados). Decisão: na instalação cria-se um aluguer em curso para cada uma, com início na data/hora da instalação (`criarAlugueresEmFalta`). Assim todas as bicicletas alugadas podem ser devolvidas e aparecem nos alugueres em curso. Por isso, numa instalação nova, os alugueres 1 a 22 são estas bicicletas e o primeiro levantamento feito na loja é o n.º 23.
 
 ### Devolução (funcionalidade 6)
 - O utilizador indica o **número da bicicleta** (é o que o cliente entrega ao balcão). O programa verifica que a bicicleta existe e está alugada, e procura o aluguer em curso dessa bicicleta.
@@ -76,8 +76,24 @@ Os valores estão definidos como constantes em `include/constantes.h` (nenhum n�
 
 ### Persistência dos alugueres
 - `dados/alugueres.bin`: um `int` com o número de alugueres, depois o vetor de `Aluguer`. Na leitura reserva-se com `malloc` exatamente esse número.
-- Se o ficheiro não existir (ainda não houve alugueres), a lista começa vazia.
+- Se o ficheiro não existir (ainda não houve alugueres) ou estiver corrompido, a lista começa vazia e as bicicletas alugadas recebem um aluguer novo (ver "Revisão de erros").
+- Se o `bicicletas.bin` ou o `tarifario.bin` estiver corrompido, o programa reinstala a partir dos .txt e o histórico de alugueres anterior perde-se (não faria sentido manter alugueres de bicicletas que podem já não existir).
 - É gravado na instalação e ao sair.
+
+### Consulta de um aluguer (funcionalidade 7)
+- O utilizador indica o **número do aluguer** (o que vem no talão). Antes de perguntar, o programa mostra o intervalo de números existentes (ex.: "n. 1 a 23").
+- Mostra os dados conforme o estado: **em curso** mostra a duração até agora e o valor que pagaria se devolvesse agora (usa as mesmas `horasFaturadas` e `calcularValor` da devolução); **terminado** mostra o fim, a duração, as horas faturadas e o valor pago; **cancelado** mostra o levantamento e valor 0 (preparado para a funcionalidade 8).
+- Testado: aluguer em curso, aluguer terminado (os 7 casos da tabela de preços dão o mesmo valor no talão e na consulta), número inexistente, texto em vez de número, 0 para voltar.
+
+### Revisão de erros (feita antes da funcionalidade 7)
+- **Bicicletas alugadas sem aluguer:** se o `alugueres.bin` faltasse ou estivesse corrompido, as bicicletas `A` ficavam sem aluguer e nunca mais podiam ser devolvidas. Agora, ao arrancar, `criarAlugueresEmFalta` cria um aluguer em curso (início = agora) para cada bicicleta alugada que não tenha nenhum, e avisa o utilizador. A mesma função é usada na instalação.
+- **Números de bicicleta repetidos no .txt:** eram aceites. Agora a linha repetida é ignorada com aviso (cada bicicleta é identificada pelo número).
+- **Ficheiro de bicicletas sem nenhuma válida:** a instalação continuava com a frota vazia. Agora falha com erro.
+- **Binários com valores inválidos:** um `.bin` com o tamanho certo mas conteúdo estragado era aceite. Um tipo fora de 0 a 3 dava depois um acesso fora do vetor `tarifario[tipo]`. Agora cada bicicleta (id, tipo, estado, id repetido) e cada aluguer (número, bicicleta, tipo, estado, ordem dos números) é validado ao carregar.
+- **Linhas muito compridas no teclado:** o resto da linha ficava no buffer e era lido como a resposta seguinte. A função `lerLinha` descarta o resto.
+- **Gravação ao sair:** se falhasse, não havia aviso. Agora avisa.
+- Executáveis do Mac (`bikerent`, `bike_rent`, `bike_rent.dSYM`) tinham ido para o repositório; foram retirados e acrescentados ao `.gitignore`.
+- Testado: `alugueres.bin` apagado (23 alugueres recriados), `alugueres.bin` com estado inválido, `bicicletas.bin` com tipo inválido (reinstala), id repetido no .txt, .txt sem bicicletas, fim da entrada (Ctrl+D) a meio de um menu.
 
 ### Memória dinâmica
 - A frota é um vetor criado com `malloc(CAPACIDADE_MAX * sizeof(Bicicleta))` e é libertado com `free` no fim.
@@ -133,7 +149,7 @@ Pode ser preciso acrescentar o motivo de manutenção à `Bicicleta` (funcionali
 | 4 | Contagens no menu principal | Feito: menu em ciclo, contagens D/A/M mostradas sempre que o menu aparece |
 | 5 | Levantamento | Feito: escolha do tipo (mostra preços e disponíveis), atribui a 1.ª disponível, talão; alugueres gravados em `dados/alugueres.bin` |
 | 6 | Devolução + cálculo do valor | Feito e testado: os 6 casos da tabela abaixo dão os valores esperados; erros testados (bicicleta inexistente, não alugada, data inválida ou anterior ao início) |
-| 7 | Consultar aluguer | Por fazer |
+| 7 | Consultar aluguer | Feito e testado: mostra qualquer aluguer pelo número (em curso: duração até agora e valor se devolvesse agora; terminado: fim, duração e valor pago; cancelado: valor 0) |
 | 8 | Cancelar aluguer | Por fazer |
 | 9 | Manutenção (a/r/o) e reverter | Por fazer |
 | 10 | Listar bicicletas com paginação | Por fazer |

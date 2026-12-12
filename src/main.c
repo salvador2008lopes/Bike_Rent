@@ -19,6 +19,7 @@ static int menuPrincipal(Bicicleta frota[], int numBicicletas)
     printf("------------------------------------------\n");
     printf("%d. Levantar bicicleta\n", OPCAO_LEVANTAMENTO);
     printf("%d. Devolver bicicleta\n", OPCAO_DEVOLUCAO);
+    printf("%d. Consultar aluguer\n", OPCAO_CONSULTA);
     printf("%d. Sair\n", OPCAO_SAIR);
     printf("==========================================\n");
 
@@ -32,6 +33,7 @@ int main(void)
     Tarifa tarifario[NUM_TIPOS] = {{0}};   /* precos, indexados pelo tipo */
     ListaAlugueres alugueres = {NULL, 0, 0};   /* todos os alugueres (vetor dinamico) */
     int opcao = OPCAO_SAIR;           /* opcao escolhida no menu principal */
+    int criados = 0;                  /* alugueres criados para bicicletas alugadas sem aluguer */
 
     frota = (Bicicleta *) malloc(CAPACIDADE_MAX * sizeof(Bicicleta));
     /* sem memoria nao da para continuar */
@@ -46,8 +48,18 @@ int main(void)
     if (lerBicicletasBin(FICH_BICICLETAS_BIN, frota, &numBicicletas) &&
         lerTarifarioBin(FICH_TARIFARIO_BIN, tarifario)) {
         printf("Dados da sessao anterior carregados.\n");
-        /* os alugueres podem ainda nao existir (nenhum foi feito): a lista fica vazia */
+        /* se o ficheiro de alugueres faltar ou estiver corrompido, a lista fica vazia */
         lerAlugueresBin(FICH_ALUGUERES_BIN, &alugueres);
+
+        /* garante que todas as bicicletas alugadas tem um aluguer em curso
+           (so cria alugueres se o ficheiro de alugueres se perdeu) */
+        criados = criarAlugueresEmFalta(frota, numBicicletas, &alugueres);
+        if (criados > 0) {
+            printf("Aviso: %d bicicleta(s) alugada(s) sem aluguer registado; "
+                   "foi criado um aluguer com inicio agora.\n", criados);
+        } else if (criados < 0) {
+            printf("Aviso: nao foi possivel registar os alugueres em falta.\n");
+        }
     } else {
         printf("Primeira utilizacao: instalacao a partir dos ficheiros .txt\n");
 
@@ -59,7 +71,7 @@ int main(void)
         }
 
         /* as bicicletas que ja vem alugadas no ficheiro ficam com um aluguer em curso */
-        if (!criarAlugueresInstalacao(frota, numBicicletas, &alugueres)) {
+        if (criarAlugueresEmFalta(frota, numBicicletas, &alugueres) < 0) {
             printf("Aviso: nao foi possivel registar os alugueres das bicicletas ja alugadas.\n");
         }
 
@@ -83,6 +95,9 @@ int main(void)
             case OPCAO_DEVOLUCAO:
                 registarDevolucao(frota, numBicicletas, tarifario, &alugueres);
                 break;
+            case OPCAO_CONSULTA:
+                consultarAluguer(&alugueres, tarifario);
+                break;
             case OPCAO_SAIR:
                 printf("A gravar os dados...\n");
                 break;
@@ -93,8 +108,10 @@ int main(void)
     } while (opcao != OPCAO_SAIR);
 
     /* Ao sair grava sempre o estado atual (parte obrigatoria da funcionalidade 17) */
-    gravarBicicletasBin(FICH_BICICLETAS_BIN, frota, numBicicletas);
-    gravarAlugueresBin(FICH_ALUGUERES_BIN, &alugueres);
+    if (!gravarBicicletasBin(FICH_BICICLETAS_BIN, frota, numBicicletas) ||
+        !gravarAlugueresBin(FICH_ALUGUERES_BIN, &alugueres)) {
+        printf("Aviso: os dados desta sessao nao ficaram todos gravados.\n");
+    }
 
     libertarListaAlugueres(&alugueres);
     free(frota);
