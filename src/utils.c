@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <string.h>
+#include <ctype.h>
 #include <time.h>
 #include "../include/constantes.h"
 #include "../include/utils.h"
@@ -65,6 +66,7 @@ int lerLinha(char linha[], int tamanho)
 
     /* sem '\n' no fim, a linha nao coube toda: descarta o resto ate ao fim da linha */
     if (strchr(linha, '\n') == NULL) {
+        /* le e deita fora caracteres ate ao fim da linha (ou da entrada) */
         do {
             c = getchar();
         } while (c != '\n' && c != EOF);
@@ -110,22 +112,63 @@ void formatarData(time_t instante, char texto[], int tamanho)
     }
 }
 
+/* Pede uma resposta de uma so letra ate o utilizador escrever uma das letras
+   de 'validas' (maiusculas e minusculas sao aceites).
+   Devolve a letra escolhida (em minuscula) ou SEM_RESPOSTA se a entrada terminar. */
+char lerLetra(const char *pergunta, const char *validas)
+{
+    char linha[TAM_LINHA] = "";
+    char letra = ' ';
+    char resto = ' ';   /* serve para detetar mais texto depois da letra (ex.: "sim") */
+
+    /* valida os parametros */
+    if (pergunta == NULL || validas == NULL) {
+        return SEM_RESPOSTA;
+    }
+
+    /* repete ate a resposta ser valida */
+    while (1) {
+        printf("%s", pergunta);
+
+        /* fim da entrada: nao ha mais nada para ler */
+        if (!lerLinha(linha, TAM_LINHA)) {
+            return SEM_RESPOSTA;
+        }
+
+        /* aceita so uma letra, sem mais nada na linha, que esteja entre as validas */
+        if (sscanf(linha, " %c %c", &letra, &resto) == 1) {
+            letra = (char) tolower((unsigned char) letra);
+            /* a letra e uma das opcoes aceites */
+            if (strchr(validas, letra) != NULL) {
+                return letra;
+            }
+        }
+        printf("Resposta invalida. Opcoes: %s\n", validas);
+    }
+}
+
 /* Pede uma data/hora no formato dd/mm/aaaa hh:mm.
    Uma linha vazia (so Enter) significa "agora".
-   So aceita datas que existam (ex.: rejeita 31/02 ou 25:00) e que nao sejam
-   anteriores ao minuto de 'minimo'.
+   So aceita datas que existam (ex.: rejeita 31/02 ou 25:00) e que estejam entre
+   'minimo' e 'maximo' (os dois incluidos; minimo = 0 significa sem minimo).
+   O 'maximo' e normalmente o instante atual; o Enter (agora) nunca e recusado por ele,
+   porque entre a pergunta e a resposta passam alguns segundos.
+   Como o utilizador so escreve ate ao minuto, uma data no mesmo minuto de 'minimo'
+   e aceite e passa a ser exatamente 'minimo'.
    Devolve 1 e guarda o instante em *resultado; devolve 0 se a entrada terminar (EOF). */
-int lerDataHora(const char *pergunta, time_t minimo, time_t *resultado)
+int lerDataHora(const char *pergunta, time_t minimo, time_t maximo, time_t *resultado)
 {
     char linha[TAM_LINHA] = "";
     char resto = ' ';          /* serve para detetar lixo depois da data */
+    char texto[TAM_DATA] = "";
     struct tm data = {0};      /* data escrita pelo utilizador, campo a campo */
     struct tm pedida = {0};    /* copia dos campos, para comparar depois do mktime */
     time_t instante = 0;
+    int agora = 0;             /* 1 se o utilizador carregou so em Enter */
     time_t inicioMinuto = minimo - (minimo % SEGUNDOS_POR_MINUTO);   /* minimo sem os segundos */
 
-    /* valida o parametro onde se guarda o resultado */
-    if (resultado == NULL) {
+    /* valida os parametros: onde guardar o resultado e um intervalo que faca sentido */
+    if (pergunta == NULL || resultado == NULL || maximo < minimo) {
         return 0;
     }
 
@@ -138,40 +181,52 @@ int lerDataHora(const char *pergunta, time_t minimo, time_t *resultado)
             return 0;
         }
 
-        /* linha vazia: usa a data/hora atual */
-        if (linha[0] == '\n' || linha[0] == '\r') {
-            *resultado = time(NULL);
-            return 1;
-        }
+        agora = (linha[0] == '\n' || linha[0] == '\r');
 
+        /* linha vazia: usa a data/hora atual */
+        if (agora) {
+            instante = time(NULL);
+        }
         /* tem de ter exatamente os 5 numeros, sem mais nada */
-        if (sscanf(linha, "%d/%d/%d %d:%d %c", &data.tm_mday, &data.tm_mon, &data.tm_year,
-                   &data.tm_hour, &data.tm_min, &resto) != CAMPOS_DATA) {
+        else if (sscanf(linha, "%d/%d/%d %d:%d %c", &data.tm_mday, &data.tm_mon, &data.tm_year,
+                        &data.tm_hour, &data.tm_min, &resto) != CAMPOS_DATA) {
             printf("Formato invalido. Use dd/mm/aaaa hh:mm (ou Enter para agora).\n");
             continue;
+        } else {
+            /* converte para o formato da struct tm (mes 0 a 11, ano desde 1900) */
+            data.tm_mon -= MES_BASE_TM;
+            data.tm_year -= ANO_BASE_TM;
+            data.tm_sec = 0;
+            data.tm_isdst = -1;   /* deixa o sistema decidir se e hora de verao */
+            pedida = data;
+
+            instante = mktime(&data);
+            /* o mktime "corrige" datas impossiveis (ex.: 31/02 passa a 03/03);
+               se algum campo mudou, a data escrita nao existia */
+            if (instante == (time_t) -1 || data.tm_mday != pedida.tm_mday ||
+                data.tm_mon != pedida.tm_mon || data.tm_year != pedida.tm_year ||
+                data.tm_hour != pedida.tm_hour || data.tm_min != pedida.tm_min) {
+                printf("Essa data/hora nao existe.\n");
+                continue;
+            }
         }
 
-        /* converte para o formato da struct tm (mes 0 a 11, ano desde 1900) */
-        data.tm_mon -= MES_BASE_TM;
-        data.tm_year -= ANO_BASE_TM;
-        data.tm_sec = 0;
-        data.tm_isdst = -1;   /* deixa o sistema decidir se e hora de verao */
-        pedida = data;
-
-        instante = mktime(&data);
-        /* o mktime "corrige" datas impossiveis (ex.: 31/02 passa a 03/03);
-           se algum campo mudou, a data escrita nao existia */
-        if (instante == (time_t) -1 || data.tm_mday != pedida.tm_mday ||
-            data.tm_mon != pedida.tm_mon || data.tm_year != pedida.tm_year ||
-            data.tm_hour != pedida.tm_hour || data.tm_min != pedida.tm_min) {
-            printf("Essa data/hora nao existe.\n");
-            continue;
-        }
-
-        /* nao pode ser anterior ao minimo pedido */
+        /* nao pode ser anterior ao minuto do minimo */
         if (instante < inicioMinuto) {
-            printf("A data/hora nao pode ser anterior ao inicio do aluguer.\n");
+            formatarData(minimo, texto, TAM_DATA);
+            printf("A data/hora nao pode ser anterior a %s.\n", texto);
             continue;
+        }
+        /* nao pode ser posterior ao maximo (ex.: uma data no futuro) */
+        if (!agora && instante > maximo) {
+            formatarData(maximo, texto, TAM_DATA);
+            printf("A data/hora nao pode ser posterior a %s.\n", texto);
+            continue;
+        }
+
+        /* no mesmo minuto do minimo, mas uns segundos antes: fica igual ao minimo */
+        if (instante < minimo) {
+            instante = minimo;
         }
 
         *resultado = instante;

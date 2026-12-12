@@ -6,6 +6,7 @@
 #include "../include/alugueres.h"
 #include "../include/ficheiros.h"
 #include "../include/utils.h"
+#include "../include/listagens.h"
 
 /* Funcionalidade 4: mostra o menu principal, sempre com o numero de bicicletas
    disponiveis, alugadas e em manutencao, e devolve a opcao escolhida. */
@@ -20,6 +21,9 @@ static int menuPrincipal(Bicicleta frota[], int numBicicletas)
     printf("%d. Levantar bicicleta\n", OPCAO_LEVANTAMENTO);
     printf("%d. Devolver bicicleta\n", OPCAO_DEVOLUCAO);
     printf("%d. Consultar aluguer\n", OPCAO_CONSULTA);
+    printf("%d. Cancelar aluguer\n", OPCAO_CANCELAMENTO);
+    printf("%d. Manutencao de bicicletas\n", OPCAO_MANUTENCAO);
+    printf("%d. Listar bicicletas\n", OPCAO_LISTAR_BICICLETAS);
     printf("%d. Sair\n", OPCAO_SAIR);
     printf("==========================================\n");
 
@@ -34,6 +38,7 @@ int main(void)
     ListaAlugueres alugueres = {NULL, 0, 0};   /* todos os alugueres (vetor dinamico) */
     int opcao = OPCAO_SAIR;           /* opcao escolhida no menu principal */
     int criados = 0;                  /* alugueres criados para bicicletas alugadas sem aluguer */
+    int anulados = 0;                 /* alugueres em curso anulados por nao baterem com a frota */
 
     frota = (Bicicleta *) malloc(CAPACIDADE_MAX * sizeof(Bicicleta));
     /* sem memoria nao da para continuar */
@@ -51,9 +56,18 @@ int main(void)
         /* se o ficheiro de alugueres faltar ou estiver corrompido, a lista fica vazia */
         lerAlugueresBin(FICH_ALUGUERES_BIN, &alugueres);
 
+        /* garante que cada aluguer em curso corresponde a uma bicicleta alugada */
+        anulados = anularAlugueresInconsistentes(frota, numBicicletas, &alugueres);
+        /* so acontece se os binarios nao forem da mesma sessao */
+        if (anulados > 0) {
+            printf("Aviso: %d aluguer(es) em curso nao batiam certo com a frota e foram anulados.\n",
+                   anulados);
+        }
+
         /* garante que todas as bicicletas alugadas tem um aluguer em curso
            (so cria alugueres se o ficheiro de alugueres se perdeu) */
         criados = criarAlugueresEmFalta(frota, numBicicletas, &alugueres);
+        /* avisa se foi preciso criar alugueres (ou se faltou memoria para isso) */
         if (criados > 0) {
             printf("Aviso: %d bicicleta(s) alugada(s) sem aluguer registado; "
                    "foi criado um aluguer com inicio agora.\n", criados);
@@ -97,6 +111,15 @@ int main(void)
                 break;
             case OPCAO_CONSULTA:
                 consultarAluguer(&alugueres, tarifario);
+                break;
+            case OPCAO_CANCELAMENTO:
+                cancelarAluguer(frota, numBicicletas, &alugueres, tarifario);
+                break;
+            case OPCAO_MANUTENCAO:
+                gerirManutencao(frota, numBicicletas);
+                break;
+            case OPCAO_LISTAR_BICICLETAS:
+                listarBicicletas(frota, numBicicletas);
                 break;
             case OPCAO_SAIR:
                 printf("A gravar os dados...\n");

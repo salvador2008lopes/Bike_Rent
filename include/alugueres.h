@@ -32,6 +32,7 @@ int registarLevantamento(Bicicleta frota[], int numBicicletas, Tarifa tarifario[
 void mostrarTalaoLevantamento(const Aluguer *aluguer, Tarifa tarifario[]);
 
 int criarAlugueresEmFalta(Bicicleta frota[], int numBicicletas, ListaAlugueres *lista);
+int anularAlugueresInconsistentes(Bicicleta frota[], int numBicicletas, ListaAlugueres *lista);
 int procurarAluguerEmCurso(const ListaAlugueres *lista, int idBicicleta);
 int horasFaturadas(time_t inicio, time_t fim);
 float calcularValor(Tarifa tarifa, int horas);
@@ -43,5 +44,6 @@ int procurarAluguerPorNumero(const ListaAlugueres *lista, int numero);
 const char *descricaoEstadoAluguer(char estado);
 void mostrarAluguer(const Aluguer *aluguer, Tarifa tarifario[]);
 int consultarAluguer(const ListaAlugueres *lista, Tarifa tarifario[]);
+int cancelarAluguer(Bicicleta frota[], int numBicicletas, ListaAlugueres *lista, Tarifa tarifario[]);
 
 #endif

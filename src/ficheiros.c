@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <time.h>
 #include "../include/constantes.h"
 #include "../include/ficheiros.h"
 #include "../include/utils.h"
@@ -20,6 +21,7 @@ int lerBicicletasTxt(const char *nomeFicheiro, Bicicleta frota[], int *numBicicl
     int tipo = TIPO_INVALIDO;
     int numLinha = 0;
     int ignoradas = 0;    /* bicicletas validas que nao couberam (excedem CAPACIDADE_MAX) */
+    time_t agora = time(NULL);   /* instante da instalacao */
 
     /* valida os parametros recebidos */
     if (nomeFicheiro == NULL || frota == NULL || numBicicletas == NULL) {
@@ -65,6 +67,13 @@ int lerBicicletasTxt(const char *nomeFicheiro, Bicicleta frota[], int *numBicicl
         frota[*numBicicletas].id = id;
         frota[*numBicicletas].tipo = tipo;
         frota[*numBicicletas].estado = estado;
+        /* o ficheiro nao diz porque uma bicicleta esta em manutencao: fica 'outro' */
+        frota[*numBicicletas].motivo = (estado == ESTADO_MANUTENCAO) ? MOTIVO_OUTRO : MOTIVO_NENHUM;
+        /* nao se sabe desde quando as bicicletas disponiveis (ou em manutencao) estao
+           assim: fica 0 = "desde sempre", o que permite registar levantamentos com data
+           anterior a instalacao. As alugadas ficam alugadas desde a instalacao, que e
+           o inicio do aluguer criado para elas (criarAlugueresEmFalta). */
+        frota[*numBicicletas].desde = (estado == ESTADO_ALUGADA) ? agora : 0;
         (*numBicicletas)++;
     }
 
@@ -99,6 +108,11 @@ int lerTarifarioTxt(const char *nomeFicheiro, Tarifa tarifario[])
     int numLinha = 0;
     int i = 0;
 
+    /* valida os parametros recebidos */
+    if (nomeFicheiro == NULL || tarifario == NULL) {
+        return 0;
+    }
+
     /* comeca com todos os precos a 0 (= tipo sem preco) */
     for (i = 0; i < NUM_TIPOS; i++) {
         tarifario[i].precoHora = 0.0f;
@@ -128,6 +142,13 @@ int lerTarifarioTxt(const char *nomeFicheiro, Tarifa tarifario[])
             continue;
         }
 
+        /* o tipo ja tinha preco numa linha anterior: fica o primeiro */
+        if (tarifario[tipo].precoHora > 0) {
+            printf("Aviso: linha %d repete o tipo %s no tarifario, foi ignorada.\n",
+                   numLinha, nomeTipo(tipo));
+            continue;
+        }
+
         tarifario[tipo].precoHora = precoHora;
         tarifario[tipo].precoDia = precoDia;
     }
@@ -154,6 +175,11 @@ int gravarBicicletasBin(const char *nomeFicheiro, Bicicleta frota[], int numBici
 {
     FILE *f = NULL;
     int ok = 1;
+
+    /* valida os parametros recebidos */
+    if (nomeFicheiro == NULL || frota == NULL || numBicicletas < 0 || numBicicletas > CAPACIDADE_MAX) {
+        return 0;
+    }
 
     f = fopen(nomeFicheiro, "wb");
     /* nao foi possivel criar o ficheiro */
@@ -211,7 +237,8 @@ int lerBicicletasBin(const char *nomeFicheiro, Bicicleta frota[], int *numBicicl
     for (i = 0; ok && i < num; i++) {
         /* campos fora dos limites ou id ja usado por uma bicicleta anterior */
         if (frota[i].id <= 0 || frota[i].tipo < 0 || frota[i].tipo >= NUM_TIPOS ||
-            !estadoValido(frota[i].estado) ||
+            !estadoValido(frota[i].estado) || !motivoValido(frota[i].estado, frota[i].motivo) ||
+            frota[i].desde < 0 ||
             procurarBicicletaPorId(frota, i, frota[i].id) != NAO_ENCONTRADO) {
             ok = 0;
         }
@@ -233,6 +260,11 @@ int gravarTarifarioBin(const char *nomeFicheiro, Tarifa tarifario[])
 {
     FILE *f = NULL;
     int ok = 1;
+
+    /* valida os parametros recebidos */
+    if (nomeFicheiro == NULL || tarifario == NULL) {
+        return 0;
+    }
 
     f = fopen(nomeFicheiro, "wb");
     /* nao foi possivel criar o ficheiro */
@@ -258,6 +290,11 @@ int lerTarifarioBin(const char *nomeFicheiro, Tarifa tarifario[])
     FILE *f = NULL;
     int ok = 1;
     int i = 0;
+
+    /* valida os parametros recebidos */
+    if (nomeFicheiro == NULL || tarifario == NULL) {
+        return 0;
+    }
 
     f = fopen(nomeFicheiro, "rb");
     /* ficheiro nao existe: e a primeira utilizacao (nao e erro) */
@@ -296,7 +333,7 @@ int gravarAlugueresBin(const char *nomeFicheiro, const ListaAlugueres *lista)
     int ok = 1;
 
     /* sem lista nao ha nada para gravar */
-    if (lista == NULL) {
+    if (nomeFicheiro == NULL || lista == NULL) {
         return 0;
     }
 
@@ -332,7 +369,7 @@ int lerAlugueresBin(const char *nomeFicheiro, ListaAlugueres *lista)
     Aluguer *a = NULL;   /* aluguer a validar */
 
     /* sem lista nao ha onde guardar os alugueres lidos */
-    if (lista == NULL) {
+    if (nomeFicheiro == NULL || lista == NULL) {
         return 0;
     }
 

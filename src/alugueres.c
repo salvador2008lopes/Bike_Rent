@@ -1,6 +1,5 @@
 #include <stdio.h>
 #include <stdlib.h>
-#include <limits.h>
 #include <time.h>
 #include "../include/constantes.h"
 #include "../include/alugueres.h"
@@ -98,14 +97,19 @@ static int escolherTipo(Bicicleta frota[], int numBicicletas, Tarifa tarifario[]
 }
 
 /* Funcionalidade 5: regista o levantamento de uma bicicleta.
-   O utilizador escolhe o tipo; o sistema atribui a primeira bicicleta disponivel
-   desse tipo, marca-a como alugada, regista o aluguer e mostra o talao.
+   O utilizador escolhe o tipo e a data/hora do levantamento (Enter = agora);
+   o sistema atribui a primeira bicicleta desse tipo que estava disponivel nesse
+   instante, marca-a como alugada, regista o aluguer e mostra o talao.
+   A data/hora nao pode ser no futuro nem anterior ao momento em que a bicicleta
+   ficou disponivel (assim nunca ha dois alugueres sobrepostos da mesma bicicleta).
    Devolve 1 se o aluguer ficou registado, 0 caso contrario. */
 int registarLevantamento(Bicicleta frota[], int numBicicletas, Tarifa tarifario[],
                          ListaAlugueres *lista)
 {
     int tipo = TIPO_INVALIDO;
     int posicao = NAO_ENCONTRADO;   /* posicao da bicicleta atribuida no vetor frota */
+    time_t inicio = 0;              /* data/hora do levantamento */
+    time_t maisCedo = 0;            /* primeiro instante com uma bicicleta livre desse tipo */
     Aluguer novo = {0};             /* todos os campos a 0 (fim = 0 e valor = 0: em curso) */
 
     /* valida os parametros recebidos */
@@ -120,17 +124,30 @@ int registarLevantamento(Bicicleta frota[], int numBicicletas, Tarifa tarifario[
         return 0;
     }
 
-    posicao = procurarDisponivel(frota, numBicicletas, tipo);
+    maisCedo = primeiraDisponibilidade(frota, numBicicletas, tipo);
     /* nao ha nenhuma bicicleta livre desse tipo */
-    if (posicao == NAO_ENCONTRADO) {
+    if (maisCedo == SEM_DISPONIBILIDADE) {
         printf("Nao ha bicicletas do tipo %s disponiveis.\n", nomeTipo(tipo));
+        return 0;
+    }
+
+    /* a entrada terminou antes de indicar a data: nao regista nada */
+    if (!lerDataHora("Data/hora do levantamento (dd/mm/aaaa hh:mm, Enter = agora): ",
+                     maisCedo, time(NULL), &inicio)) {
+        return 0;
+    }
+
+    posicao = procurarDisponivel(frota, numBicicletas, tipo, inicio);
+    /* nao acontece: a data nunca e anterior a primeira disponibilidade */
+    if (posicao == NAO_ENCONTRADO) {
+        printf("Nao ha bicicletas do tipo %s disponiveis nessa data.\n", nomeTipo(tipo));
         return 0;
     }
 
     novo.numero = proximoNumeroAluguer(lista);
     novo.idBicicleta = frota[posicao].id;
     novo.tipo = tipo;
-    novo.inicio = time(NULL);
+    novo.inicio = inicio;
     novo.estado = ALUGUER_EM_CURSO;
 
     /* so se marca a bicicleta como alugada se o aluguer ficou guardado */
@@ -138,6 +155,7 @@ int registarLevantamento(Bicicleta frota[], int numBicicletas, Tarifa tarifario[
         return 0;
     }
     frota[posicao].estado = ESTADO_ALUGADA;
+    frota[posicao].desde = inicio;
 
     mostrarTalaoLevantamento(&novo, tarifario);
     return 1;
@@ -168,8 +186,9 @@ void mostrarTalaoLevantamento(const Aluguer *aluguer, Tarifa tarifario[])
 
 /* ===================== Devolucao (funcionalidade 6) ===================== */
 
-/* Cria um aluguer em curso, com inicio no momento atual, para cada bicicleta
-   alugada ('A') que ainda nao tenha nenhum aluguer em curso:
+/* Cria um aluguer em curso para cada bicicleta alugada ('A') que ainda nao tenha
+   nenhum aluguer em curso. O inicio e o instante em que a bicicleta ficou alugada
+   (campo 'desde'):
    - na instalacao, sao as bicicletas que ja vem com estado 'A' no ficheiro;
    - nas sessoes seguintes, so acontece se o alugueres.bin se perdeu ou estava
      corrompido.
@@ -179,7 +198,6 @@ int criarAlugueresEmFalta(Bicicleta frota[], int numBicicletas, ListaAlugueres *
 {
     int i = 0;
     int criados = 0;
-    time_t agora = time(NULL);   /* todos estes alugueres comecam agora */
     Aluguer novo = {0};
 
     /* valida os parametros recebidos */
@@ -195,7 +213,7 @@ int criarAlugueresEmFalta(Bicicleta frota[], int numBicicletas, ListaAlugueres *
             novo.numero = proximoNumeroAluguer(lista);
             novo.idBicicleta = frota[i].id;
             novo.tipo = frota[i].tipo;
-            novo.inicio = agora;
+            novo.inicio = frota[i].desde;   /* na instalacao e o momento da instalacao */
             novo.fim = 0;
             novo.valor = 0.0f;
             novo.estado = ALUGUER_EM_CURSO;
@@ -208,6 +226,41 @@ int criarAlugueresEmFalta(Bicicleta frota[], int numBicicletas, ListaAlugueres *
         }
     }
     return criados;
+}
+
+/* Anula (marca como cancelados) os alugueres em curso que nao batem certo com a frota:
+   a bicicleta nao existe, nao esta alugada, ou ja tem outro aluguer em curso antes.
+   So acontece se os ficheiros binarios nao forem da mesma sessao. Garante que cada
+   bicicleta alugada tem exatamente um aluguer em curso.
+   Devolve o numero de alugueres anulados. */
+int anularAlugueresInconsistentes(Bicicleta frota[], int numBicicletas, ListaAlugueres *lista)
+{
+    int i = 0;
+    int pos = NAO_ENCONTRADO;
+    int anulados = 0;
+
+    /* valida os parametros recebidos */
+    if (frota == NULL || lista == NULL || numBicicletas < 0) {
+        return 0;
+    }
+
+    /* percorre os alugueres em curso */
+    for (i = 0; i < lista->num; i++) {
+        /* so interessam os alugueres em curso */
+        if (lista->v[i].estado != ALUGUER_EM_CURSO) {
+            continue;
+        }
+
+        pos = procurarBicicletaPorId(frota, numBicicletas, lista->v[i].idBicicleta);
+        /* bicicleta inexistente, nao alugada, de outro tipo, ou com um aluguer em curso anterior */
+        if (pos == NAO_ENCONTRADO || frota[pos].estado != ESTADO_ALUGADA ||
+            frota[pos].tipo != lista->v[i].tipo ||
+            procurarAluguerEmCurso(lista, lista->v[i].idBicicleta) != i) {
+            lista->v[i].estado = ALUGUER_CANCELADO;
+            anulados++;
+        }
+    }
+    return anulados;
 }
 
 /* Procura o aluguer em curso da bicicleta indicada.
@@ -283,7 +336,8 @@ float calcularValor(Tarifa tarifa, int horas)
 }
 
 /* Funcionalidade 6: regista a devolucao de uma bicicleta.
-   Pede o numero da bicicleta e a data/hora de devolucao (Enter = agora),
+   Pede o numero da bicicleta e a data/hora de devolucao (Enter = agora; nunca
+   antes do inicio do aluguer nem no futuro),
    calcula o valor a pagar, termina o aluguer, repoe a bicicleta como
    disponivel e mostra o talao final.
    Devolve 1 se a devolucao ficou registada, 0 caso contrario. */
@@ -303,7 +357,8 @@ int registarDevolucao(Bicicleta frota[], int numBicicletas, Tarifa tarifario[],
         return 0;
     }
 
-    id = lerInteiro("\nNumero da bicicleta a devolver (0 = voltar): ", OPCAO_VOLTAR, INT_MAX);
+    id = lerInteiro("\nNumero da bicicleta a devolver (0 = voltar): ", OPCAO_VOLTAR,
+                    maiorIdBicicleta(frota, numBicicletas));
     /* o utilizador escolheu voltar ao menu */
     if (id == OPCAO_VOLTAR) {
         return 0;
@@ -335,7 +390,7 @@ int registarDevolucao(Bicicleta frota[], int numBicicletas, Tarifa tarifario[],
 
     /* a entrada terminou antes de indicar a data: nao regista nada */
     if (!lerDataHora("Data/hora de devolucao (dd/mm/aaaa hh:mm, Enter = agora): ",
-                     aluguer->inicio, &fim)) {
+                     aluguer->inicio, time(NULL), &fim)) {
         return 0;
     }
 
@@ -348,6 +403,7 @@ int registarDevolucao(Bicicleta frota[], int numBicicletas, Tarifa tarifario[],
     aluguer->valor = calcularValor(tarifario[aluguer->tipo], horasFaturadas(aluguer->inicio, fim));
     aluguer->estado = ALUGUER_TERMINADO;
     frota[posBicicleta].estado = ESTADO_DISPONIVEL;
+    frota[posBicicleta].desde = fim;   /* so pode voltar a ser alugada a partir da devolucao */
 
     mostrarTalaoDevolucao(aluguer, tarifario);
     return 1;
@@ -482,8 +538,8 @@ void mostrarAluguer(const Aluguer *aluguer, Tarifa tarifario[])
         printf("Fim:             (ainda nao devolvida)\n");
     }
 
-    /* o relogio pode estar atrasado em relacao ao inicio: a duracao nunca e negativa */
     minutos = (long) difftime(ate, aluguer->inicio) / SEGUNDOS_POR_MINUTO;
+    /* o relogio pode estar atrasado em relacao ao inicio: a duracao nunca e negativa */
     if (minutos < 0) {
         minutos = 0;
     }
@@ -525,7 +581,8 @@ int consultarAluguer(const ListaAlugueres *lista, Tarifa tarifario[])
 
     printf("\nAlugueres registados: n. %d a %d\n",
            lista->v[0].numero, lista->v[lista->num - 1].numero);
-    numero = lerInteiro("Numero do aluguer (0 = voltar): ", OPCAO_VOLTAR, INT_MAX);
+    numero = lerInteiro("Numero do aluguer (0 = voltar): ", OPCAO_VOLTAR,
+                        lista->v[lista->num - 1].numero);
     /* o utilizador escolheu voltar ao menu */
     if (numero == OPCAO_VOLTAR) {
         return 0;
@@ -539,5 +596,81 @@ int consultarAluguer(const ListaAlugueres *lista, Tarifa tarifario[])
     }
 
     mostrarAluguer(&lista->v[pos], tarifario);
+    return 1;
+}
+
+/* ===================== Cancelamento (funcionalidade 8) ===================== */
+
+/* Funcionalidade 8: cancela um aluguer registado por engano.
+   Pede o numero do aluguer; so um aluguer em curso pode ser cancelado (um aluguer
+   terminado ja foi pago). Depois de confirmar, o aluguer fica com estado 'X' (nao
+   e apagado, para o numero nunca ser reutilizado) e a bicicleta volta a disponivel.
+   Devolve 1 se o aluguer foi cancelado, 0 caso contrario. */
+int cancelarAluguer(Bicicleta frota[], int numBicicletas, ListaAlugueres *lista, Tarifa tarifario[])
+{
+    int numero = 0;
+    int pos = NAO_ENCONTRADO;            /* posicao do aluguer na lista */
+    int posBicicleta = NAO_ENCONTRADO;   /* posicao da bicicleta no vetor frota */
+    Aluguer *aluguer = NULL;
+
+    /* valida os parametros recebidos */
+    if (frota == NULL || lista == NULL || tarifario == NULL || numBicicletas <= 0) {
+        return 0;
+    }
+
+    /* sem alugueres nao ha nada para cancelar */
+    if (lista->num == 0) {
+        printf("Ainda nao ha alugueres registados.\n");
+        return 0;
+    }
+
+    numero = lerInteiro("\nNumero do aluguer a cancelar (0 = voltar): ", OPCAO_VOLTAR,
+                        lista->v[lista->num - 1].numero);
+    /* o utilizador escolheu voltar ao menu */
+    if (numero == OPCAO_VOLTAR) {
+        return 0;
+    }
+
+    pos = procurarAluguerPorNumero(lista, numero);
+    /* nao existe nenhum aluguer com esse numero */
+    if (pos == NAO_ENCONTRADO) {
+        printf("Nao existe nenhum aluguer com o numero %d.\n", numero);
+        return 0;
+    }
+    aluguer = &lista->v[pos];
+
+    /* so um aluguer em curso pode ser cancelado */
+    if (aluguer->estado == ALUGUER_TERMINADO) {
+        printf("O aluguer %d ja foi terminado (bicicleta devolvida e paga): nao pode ser cancelado.\n",
+               numero);
+        return 0;
+    }
+    /* ja estava cancelado */
+    if (aluguer->estado == ALUGUER_CANCELADO) {
+        printf("O aluguer %d ja esta cancelado.\n", numero);
+        return 0;
+    }
+
+    posBicicleta = procurarBicicletaPorId(frota, numBicicletas, aluguer->idBicicleta);
+    /* nao acontece: os alugueres em curso sao verificados ao arrancar */
+    if (posBicicleta == NAO_ENCONTRADO || frota[posBicicleta].estado != ESTADO_ALUGADA) {
+        printf("Erro: a bicicleta %d do aluguer %d nao esta alugada.\n", aluguer->idBicicleta, numero);
+        return 0;
+    }
+
+    mostrarAluguer(aluguer, tarifario);
+    /* pede confirmacao: cancelar nao se pode desfazer */
+    if (lerLetra("Cancelar este aluguer? (s/n): ", RESPOSTAS_SIM_NAO) != RESPOSTA_SIM) {
+        printf("O aluguer %d nao foi cancelado.\n", numero);
+        return 0;
+    }
+
+    aluguer->estado = ALUGUER_CANCELADO;
+    frota[posBicicleta].estado = ESTADO_DISPONIVEL;
+    /* o aluguer nao aconteceu: a bicicleta fica disponivel desde o inicio dele
+       (antes disso ja estava disponivel, mas este limite e sempre seguro) */
+    frota[posBicicleta].desde = aluguer->inicio;
+    printf("Aluguer %d cancelado. A bicicleta %d (%s) esta novamente disponivel.\n",
+           numero, aluguer->idBicicleta, nomeTipo(aluguer->tipo));
     return 1;
 }
