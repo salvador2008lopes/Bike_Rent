@@ -55,7 +55,7 @@ typedef struct {
     int tipo;        /* 0 BTT, 1 ESTRADA, 2 ELETRICA, 3 INFANTIL */
     char estado;     /* 'D' disponível, 'A' alugada, 'M' manutenção */
     char motivo;     /* em 'M': 'a' avaria, 'r' revisão, 'o' outro; senão '-' */
-    time_t desde;    /* instante em que ficou no estado atual (0 = desde sempre) */
+    time_t desde;    /* quando ficou no estado atual (0 = desde sempre) */
 } Bicicleta;
 
 typedef struct {
