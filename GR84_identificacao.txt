@@ -1,0 +1,15 @@
+Grupo GR84 - BikeRent (Algoritmos e Programacao, 2026/27)
+
+Elementos do grupo:
+  Salvador Silva Lopes          n. 35080
+  Alexandre Jose Leandro Santos n. 35078
+  Nicolas Lima Inacio           n. 28495
+
+Calculo do NN:
+  media = (35080 + 35078 + 28495) / 3 = 32884,33 -> arredondada: 32884
+  NN = 32884 % 100 = 84
+
+Parametros (constantes em include/constantes.h):
+  CAPACIDADE_MAX         = 30 + (84 % 5) * 10 = 70 bicicletas
+  LIMIAR_DIARIO          = 6 + (84 % 3)       = 6 horas
+  DESCONTO_LONGA_DURACAO = 5 + (84 % 4) * 5   = 5 %

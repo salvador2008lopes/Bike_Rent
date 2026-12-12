@@ -7,6 +7,4 @@ typedef struct {
     float precoDia;   /* preco por dia em euros (> 0) */
 } Tarifa;
 
-void mostrarTarifario(Tarifa tarifario[]);
-
 #endif

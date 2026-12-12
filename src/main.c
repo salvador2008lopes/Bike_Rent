@@ -30,6 +30,7 @@ static int menuPrincipal(Bicicleta frota[], int numBicicletas)
     printf("%d. Total faturado entre duas datas\n", OPCAO_TOTAL_FATURADO);
     printf("%d. Tipo de bicicleta mais alugado\n", OPCAO_TIPO_MAIS_ALUGADO);
     printf("%d. Duracao media dos alugueres\n", OPCAO_DURACAO_MEDIA);
+    printf("%d. Gravar os dados agora\n", OPCAO_GRAVAR);
     printf("%d. Sair\n", OPCAO_SAIR);
     printf("==========================================\n");
 
@@ -46,7 +47,9 @@ int main(void)
     int criados = 0;                  /* alugueres criados para bicicletas alugadas sem aluguer */
     int anulados = 0;                 /* alugueres em curso anulados por nao baterem com a frota */
 
-    frota = (Bicicleta *) malloc(CAPACIDADE_MAX * sizeof(Bicicleta));
+    /* calloc em vez de malloc: a memoria fica toda a zeros (incluindo os bytes de
+       alinhamento da struct, que tambem sao escritos no ficheiro binario) */
+    frota = (Bicicleta *) calloc(CAPACIDADE_MAX, sizeof(Bicicleta));
     /* sem memoria nao da para continuar */
     if (frota == NULL) {
         printf("Erro: memoria insuficiente.\n");
@@ -75,9 +78,9 @@ int main(void)
         criados = criarAlugueresEmFalta(frota, numBicicletas, &alugueres);
         /* avisa se foi preciso criar alugueres (ou se faltou memoria para isso) */
         if (criados > 0) {
-            printf("Aviso: %d bicicleta(s) alugada(s) sem aluguer registado; "
-                   "foi criado um aluguer com inicio agora.\n", criados);
-        } else if (criados < 0) {
+            printf("Aviso: %d bicicleta(s) alugada(s) sem aluguer registado; foi criado "
+                   "um aluguer com inicio no momento em que ficou alugada.\n", criados);
+        } else if (criados == FALHA_MEMORIA) {
             printf("Aviso: nao foi possivel registar os alugueres em falta.\n");
         }
     } else {
@@ -91,14 +94,12 @@ int main(void)
         }
 
         /* as bicicletas que ja vem alugadas no ficheiro ficam com um aluguer em curso */
-        if (criarAlugueresEmFalta(frota, numBicicletas, &alugueres) < 0) {
+        if (criarAlugueresEmFalta(frota, numBicicletas, &alugueres) == FALHA_MEMORIA) {
             printf("Aviso: nao foi possivel registar os alugueres das bicicletas ja alugadas.\n");
         }
 
         /* grava ja os binarios, para que a proxima sessao arranque por eles */
-        if (!gravarBicicletasBin(FICH_BICICLETAS_BIN, frota, numBicicletas) ||
-            !gravarTarifarioBin(FICH_TARIFARIO_BIN, tarifario) ||
-            !gravarAlugueresBin(FICH_ALUGUERES_BIN, &alugueres)) {
+        if (!gravarDados(frota, numBicicletas, tarifario, &alugueres)) {
             printf("Aviso: os dados nao ficaram gravados para a proxima sessao.\n");
         }
     }
@@ -142,6 +143,14 @@ int main(void)
             case OPCAO_DURACAO_MEDIA:
                 mostrarDuracaoMedia(&alugueres);
                 break;
+            case OPCAO_GRAVAR:
+                /* funcionalidade 17: gravar sempre que o utilizador pedir */
+                if (gravarDados(frota, numBicicletas, tarifario, &alugueres)) {
+                    printf("Dados gravados.\n");
+                } else {
+                    printf("Erro: os dados nao ficaram todos gravados.\n");
+                }
+                break;
             case OPCAO_SAIR:
                 printf("A gravar os dados...\n");
                 break;
@@ -151,10 +160,16 @@ int main(void)
         }
     } while (opcao != OPCAO_SAIR);
 
-    /* Ao sair grava sempre o estado atual (parte obrigatoria da funcionalidade 17) */
-    if (!gravarBicicletasBin(FICH_BICICLETAS_BIN, frota, numBicicletas) ||
-        !gravarAlugueresBin(FICH_ALUGUERES_BIN, &alugueres)) {
-        printf("Aviso: os dados desta sessao nao ficaram todos gravados.\n");
+    /* Funcionalidade 17: ao sair grava obrigatoriamente os dados. Se falhar
+       (ex.: disco cheio, ficheiro bloqueado), pergunta se quer tentar outra vez,
+       para os dados da sessao nao se perderem sem o utilizador saber. */
+    while (!gravarDados(frota, numBicicletas, tarifario, &alugueres)) {
+        printf("Erro: os dados nao ficaram todos gravados.\n");
+        /* o utilizador desiste (ou a entrada terminou): sai sem gravar */
+        if (lerLetra("Tentar gravar outra vez? (s/n): ", RESPOSTAS_SIM_NAO) != RESPOSTA_SIM) {
+            printf("Aviso: as alteracoes desta sessao que nao ficaram gravadas perdem-se.\n");
+            break;
+        }
     }
 
     libertarListaAlugueres(&alugueres);

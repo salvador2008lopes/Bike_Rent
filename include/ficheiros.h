@@ -17,6 +17,9 @@ int lerTarifarioBin(const char *nomeFicheiro, Tarifa tarifario[]);
 int gravarAlugueresBin(const char *nomeFicheiro, const ListaAlugueres *lista);
 int lerAlugueresBin(const char *nomeFicheiro, ListaAlugueres *lista);
 
+int gravarDados(Bicicleta frota[], int numBicicletas, Tarifa tarifario[],
+                const ListaAlugueres *lista);
+
 FILE *abrirFicheiroListagem(char nome[], int tamanho);
 int fecharFicheiroListagem(FILE *f, const char *nome);
 

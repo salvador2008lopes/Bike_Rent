@@ -193,7 +193,7 @@ void mostrarTalaoLevantamento(const Aluguer *aluguer, Tarifa tarifario[])
    - nas sessoes seguintes, so acontece se o alugueres.bin se perdeu ou estava
      corrompido.
    Assim todas as bicicletas alugadas tem um aluguer e podem ser devolvidas.
-   Devolve o numero de alugueres criados, ou -1 se faltou memoria. */
+   Devolve o numero de alugueres criados, ou FALHA_MEMORIA (-1) se faltou memoria. */
 int criarAlugueresEmFalta(Bicicleta frota[], int numBicicletas, ListaAlugueres *lista)
 {
     int i = 0;
@@ -202,7 +202,7 @@ int criarAlugueresEmFalta(Bicicleta frota[], int numBicicletas, ListaAlugueres *
 
     /* valida os parametros recebidos */
     if (frota == NULL || lista == NULL || numBicicletas < 0) {
-        return -1;
+        return FALHA_MEMORIA;
     }
 
     /* percorre a frota a procura das bicicletas alugadas */
@@ -220,7 +220,7 @@ int criarAlugueresEmFalta(Bicicleta frota[], int numBicicletas, ListaAlugueres *
 
             /* sem memoria nao vale a pena continuar */
             if (!adicionarAluguer(lista, novo)) {
-                return -1;
+                return FALHA_MEMORIA;
             }
             criados++;
         }
@@ -309,10 +309,12 @@ int horasFaturadas(time_t inicio, time_t fim)
 /* Regra de precos do enunciado, para H horas (ja arredondadas):
    a) H < LIMIAR_DIARIO: precoHora * H, com DESCONTO_LONGA_DURACAO % se H >= HORAS_MIN_DESCONTO;
    b) H >= LIMIAR_DIARIO: precoDia * D, com D = H / 24 arredondado por excesso.
+   O resultado e arredondado ao centimo (meio centimo para cima), porque o desconto
+   pode dar mais de duas casas decimais (ex.: 7.50 x 0.95 = 7.125 passa a 7.13).
    Devolve o valor em euros (0 se as horas forem invalidas). */
 float calcularValor(Tarifa tarifa, int horas)
 {
-    float valor = 0.0f;
+    double valor = 0.0;   /* double: menos erros de arredondamento nas contas intermedias */
     int dias = 0;
 
     /* horas invalidas: nao ha nada a cobrar */
@@ -322,7 +324,7 @@ float calcularValor(Tarifa tarifa, int horas)
 
     /* escolhe entre a tarifa a hora (a) e a tarifa ao dia (b) */
     if (horas < LIMIAR_DIARIO) {
-        valor = tarifa.precoHora * horas;
+        valor = (double) tarifa.precoHora * horas;
 
         /* aluguer de longa duracao (mas ainda a hora): aplica o desconto */
         if (horas >= HORAS_MIN_DESCONTO) {
@@ -330,9 +332,13 @@ float calcularValor(Tarifa tarifa, int horas)
         }
     } else {
         dias = (horas + HORAS_POR_DIA - 1) / HORAS_POR_DIA;   /* arredonda por excesso */
-        valor = tarifa.precoDia * dias;
+        valor = (double) tarifa.precoDia * dias;
     }
-    return valor;
+
+    /* arredonda ao centimo: em centimos, soma meio e corta as casas decimais
+       (o valor e sempre positivo, por isso cortar e o mesmo que arredondar para baixo) */
+    valor = (long) (valor * CENTIMOS_POR_EURO + MEIO_CENTIMO) / (double) CENTIMOS_POR_EURO;
+    return (float) valor;
 }
 
 /* Funcionalidade 6: regista a devolucao de uma bicicleta.

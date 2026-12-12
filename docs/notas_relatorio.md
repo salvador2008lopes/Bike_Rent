@@ -167,8 +167,28 @@ Os valores estão definidos como constantes em `include/constantes.h` (nenhum n�
 ### Leitura de datas
 - `criarInstante` valida e converte dia, mês, ano, hora e minuto (comparando com o resultado do `mktime`). É usada por `lerDataHora` (levantamento e devolução) e por `lerDia` (funcionalidades 11 e 13), para não repetir código.
 
-### Testes automáticos (funcionalidades 1 a 16)
-- Funcionalidades 14 a 16: 37 testes com 8 alugueres de durações conhecidas em 3 dias. Verificam o tipo mais alugado em 5 intervalos (incluindo um empate e um intervalo vazio), as médias de cada tipo e a geral (180,0 / 52,5 / 20,0 / - / 84,2), e a gravação: o ficheiro tem o mesmo conteúdo do ecrã, as 6 listagens são gravadas, nome vazio, com barras, comprido, com espaços, ficheiro já existente (não substituir / substituir), erro ao criar, e fim da entrada a meio.
+### Gravar os dados (funcionalidade 17)
+- `gravarDados` grava os três binários (frota, tarifário, alugueres). Tenta gravar os três mesmo que um falhe, para perder o mínimo possível. O tarifário não muda durante a utilização, mas é gravado na mesma, para o caso de o ficheiro ter sido apagado ou estragado.
+- **Quando pedido:** opção 12 do menu, "Gravar os dados agora". Mostra "Dados gravados." ou o erro.
+- **Obrigatoriamente ao sair:** ao escolher 0, grava sempre. Se falhar (ex.: disco cheio, ficheiro bloqueado), avisa e pergunta "Tentar gravar outra vez? (s/n)", para os dados não se perderem sem o utilizador saber.
+- Também é usada na instalação, logo a seguir a ler os .txt.
+- Testado: um aluguer gravado com a opção 12 sobrevive ao programa ser morto à força (sem passar pelo "Sair"); sem a opção 12, perde-se; com o `alugueres.bin` impossível de criar (é uma pasta), a opção 12 avisa e a saída pergunta se tenta outra vez.
+
+### Revisão final (depois da funcionalidade 17)
+- **Arredondamento ao cêntimo:** com o desconto, alguns valores tinham mais de duas casas (ESTRADA 5 h: 7,50 × 0,95 = 7,125 €). O `printf("%.2f")` mostrava 7,12 (arredonda metades para o par) e o valor guardado ficava 7,125. Agora `calcularValor` faz as contas em `double` e arredonda ao cêntimo (meio cêntimo para cima): 7,13 €. Tabela verificada para os 4 tipos com 1, 2, 3, 4, 5, 6, 24, 25, 48 e 49 horas.
+- **`lerInteiro` com `strtol`:** o `sscanf("%d")` com um número enorme (ex.: 99999999999) tem comportamento indefinido no C. O `strtol` deteta o excesso (`errno = ERANGE`).
+- **Linhas mal formadas nos .txt:** antes eram ignoradas sem aviso (ex.: um preço "1,00" com vírgula fazia o tipo ficar sem preço sem se perceber porquê). Agora só as linhas em branco são ignoradas sem aviso; as outras dão "linha N mal formada". Também é recusada uma linha com texto a mais depois dos 3 campos (ex.: estado "DX").
+- **Linhas compridas nos .txt:** uma linha com mais de 99 caracteres era partida pelo `fgets` e o resto era lido como outra linha. Agora o resto é descartado e a linha é dada como mal formada.
+- **Constantes:** `INICIO_CABECALHO`, `CAMPOS_BICICLETA`, `CAMPOS_TARIFA`, `BASE_DECIMAL`, `FALHA_MEMORIA`, `CENTIMOS_POR_EURO`.
+- **Código morto:** a função `mostrarTarifario` (e o `tarifario.c`) já não era usada e foi retirada. O tarifário aparece na escolha do tipo, no levantamento.
+- **`calloc`** para a frota: a memória fica a zeros, incluindo os bytes de alinhamento da `struct` que também vão para o binário.
+- Validação de parâmetros que faltava (`tipoParaIndice`, `formatarData`, `formatarDia`, `lerInteiro`). Aviso se o relógio do computador tiver andado para trás (intervalo de datas impossível).
+- Verificado em todo o código: nenhuma variável global; todas as variáveis inicializadas na declaração; todos os `fopen`/`malloc`/`calloc`/`realloc` verificados; comentário antes de todos os `if`/`for`/`while`/`do`/`switch`; nenhum número mágico; todos os `.h` compilam sozinhos.
+
+### Testes automáticos (funcionalidades 1 a 17)
+- Funcionalidade 17 e revisão final: 16 testes (gravação quando pedido, programa morto à força, falha de gravação e nova tentativa, arredondamento 7,13, números enormes/negativos/lixo no menu, tarifário com vírgula, tipo repetido, texto a mais, campo a mais, bicicleta com estado "DX", linha comprida, dados originais sem avisos).
+- **Total: 120 testes + 7 casos de preço, todos a passar com gcc e clang, e com o AddressSanitizer (sem erros de memória nem fugas).**
+- Funcionalidades 14 a 16: 34 testes com 8 alugueres de durações conhecidas em 3 dias. Verificam o tipo mais alugado em 5 intervalos (incluindo um empate e um intervalo vazio), as médias de cada tipo e a geral (180,0 / 52,5 / 20,0 / - / 84,2), e a gravação: o ficheiro tem o mesmo conteúdo do ecrã, as 6 listagens são gravadas, nome vazio, com barras, comprido, com espaços, ficheiro já existente (não substituir / substituir), erro ao criar, e fim da entrada a meio.
 - Funcionalidades 11 a 13: 18 testes com alugueres de datas conhecidas em 3 dias seguidos (um aluguer que atravessa a meia-noite, um em curso, um cancelado). Verificam quem aparece em cada dia e os totais de cada intervalo (3,80 / 2,00 / 8,80 / 0,00), dias inválidos, data final anterior à inicial e fim da entrada.
 - Funcionalidades 1 a 10: 45 testes de uso com entradas preparadas (tudo o que está nestas notas, incluindo fim da entrada a meio de cada submenu), mais os 7 casos de preço com levantamento e devolução com data. Todos passam com gcc e com clang, sem avisos (`-Wall -Wextra -pedantic -std=c99`), e com o AddressSanitizer (sem acessos fora da memória nem fugas).
 
@@ -238,7 +258,7 @@ Os campos `motivo` e `desde` foram acrescentados nas funcionalidades 8–10. Os 
 | 14 | Tipo mais alugado num intervalo | Feito e testado: contagem por tipo dos alugueres levantados no intervalo; empates mostram todos os tipos |
 | 15 | Duração média (geral e por tipo) | Feito e testado: média em minutos dos alugueres terminados, por tipo e geral |
 | 16 | Gravar listagem em .txt | Feito e testado: depois de cada listagem/resultado (funcionalidades 10 a 15) pergunta se quer gravar; nome escolhido pelo utilizador |
-| 17 | Gravar binários ao sair | Parcial: frota e alugueres gravados ao sair; falta "gravar quando solicitado" (opção no menu) |
+| 17 | Gravar binários quando pedido e ao sair | Feito e testado: opção 12 "Gravar os dados agora"; ao sair grava sempre e, se falhar, pergunta se quer tentar outra vez |
 
 ## 6. Casos de teste para a regra de preços (todos confirmados no programa)
 
@@ -258,18 +278,25 @@ H = horas arredondadas por excesso; LIMIAR = 6; desconto = 5 % se 4 ≤ H < 6.
 
 Na pasta GR84:
 
+Windows (gcc do MSYS2):
 ```
 gcc -Wall src/*.c -o bikerent.exe
 .\bikerent.exe
 ```
 
-(gcc do MSYS2.) Para voltar a fazer a instalação a partir dos .txt, apagar `dados/*.bin`.
+Mac (clang, que responde pelo nome `gcc`):
+```
+gcc -Wall src/*.c -o bikerent
+./bikerent
+```
+
+Para voltar a fazer a instalação a partir dos .txt, apagar `dados/*.bin`.
 
 O programa tem de ser executado a partir da pasta GR84, porque os caminhos `dados/...` são relativos.
 
 ## 8. Checklist da entrega (GR84.zip)
 
-- [ ] `GR84_identificacao.txt` (elementos, NN e os 3 parâmetros)
+- [x] `GR84_identificacao.txt` (elementos, NN e os 3 parâmetros), na raiz do projeto
 - [ ] Relatório em PDF (máx. 10 páginas, da Introdução à Conclusão; funcionalidades implementadas **e não implementadas**)
 - [ ] Vídeo (máx. 3 min)
 - [ ] Código-fonte

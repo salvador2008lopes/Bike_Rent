@@ -1,7 +1,6 @@
 #ifndef BICICLETAS_H
 #define BICICLETAS_H
 
-#include <stdio.h>
 #include <time.h>
 
 /* Uma bicicleta da frota */

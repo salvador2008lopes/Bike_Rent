@@ -1,5 +1,7 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <errno.h>
 #include <ctype.h>
 #include <time.h>
 #include "../include/constantes.h"
@@ -23,6 +25,11 @@ const char *nomeTipo(int tipo)
 int tipoParaIndice(const char *nome)
 {
     int i = 0;
+
+    /* sem nome nao ha tipo */
+    if (nome == NULL) {
+        return TIPO_INVALIDO;
+    }
 
     /* procura o nome entre os tipos conhecidos */
     for (i = 0; i < NUM_TIPOS; i++) {
@@ -75,13 +82,20 @@ int lerLinha(char linha[], int tamanho)
 }
 
 /* Pede um numero inteiro ao utilizador ate ele escrever um valor entre min e max.
-   Le a linha inteira com fgets, para que texto invalido (ex.: "abc") nao fique
-   no buffer do teclado. Se a entrada terminar (EOF), devolve min. */
+   Le a linha inteira (lerLinha), para que texto invalido (ex.: "abc") nao fique
+   no buffer do teclado, e converte-a com strtol, que (ao contrario do sscanf com %d)
+   deteta numeros grandes demais (errno = ERANGE).
+   Se a entrada terminar (EOF), devolve min. */
 int lerInteiro(const char *pergunta, int min, int max)
 {
     char linha[TAM_LINHA] = "";
-    int valor = 0;
-    char resto = ' ';   /* serve para detetar lixo depois do numero (ex.: "3x") */
+    char *fim = NULL;   /* onde o strtol parou de ler o numero */
+    long valor = 0;
+
+    /* valida os parametros */
+    if (pergunta == NULL || min > max) {
+        return min;
+    }
 
     /* repete ate o valor ser valido */
     while (1) {
@@ -92,9 +106,16 @@ int lerInteiro(const char *pergunta, int min, int max)
             return min;
         }
 
-        /* aceita so um numero inteiro, sem mais nada na linha, dentro dos limites */
-        if (sscanf(linha, "%d %c", &valor, &resto) == 1 && valor >= min && valor <= max) {
-            return valor;
+        errno = 0;
+        valor = strtol(linha, &fim, BASE_DECIMAL);
+        /* depois do numero so pode haver espacos (ou o '\n') */
+        while (isspace((unsigned char) *fim)) {
+            fim++;
+        }
+
+        /* tem de ter lido um numero, sem mais nada, sem exceder o long, dentro dos limites */
+        if (fim != linha && *fim == '\0' && errno != ERANGE && valor >= min && valor <= max) {
+            return (int) valor;
         }
         printf("Valor invalido. Introduza um numero entre %d e %d.\n", min, max);
     }
@@ -104,8 +125,14 @@ int lerInteiro(const char *pergunta, int min, int max)
    Se o instante for invalido, escreve "--". */
 void formatarData(time_t instante, char texto[], int tamanho)
 {
-    struct tm *data = localtime(&instante);
+    struct tm *data = NULL;
 
+    /* sem onde escrever nao ha nada a fazer */
+    if (texto == NULL || tamanho <= 0) {
+        return;
+    }
+
+    data = localtime(&instante);
     /* localtime falha para instantes invalidos */
     if (data == NULL || strftime(texto, tamanho, FORMATO_DATA, data) == 0) {
         snprintf(texto, tamanho, "--");
@@ -201,8 +228,15 @@ int lerDataHora(const char *pergunta, time_t minimo, time_t maximo, time_t *resu
     int agora = 0;             /* 1 se o utilizador carregou so em Enter */
     time_t inicioMinuto = minimo - (minimo % SEGUNDOS_POR_MINUTO);   /* minimo sem os segundos */
 
-    /* valida os parametros: onde guardar o resultado e um intervalo que faca sentido */
-    if (pergunta == NULL || resultado == NULL || maximo < minimo) {
+    /* valida os parametros: onde guardar o resultado */
+    if (pergunta == NULL || resultado == NULL) {
+        return 0;
+    }
+    /* intervalo impossivel (so acontece se o relogio do computador tiver andado para tras) */
+    if (maximo < minimo) {
+        formatarData(minimo, texto, TAM_DATA);
+        printf("Erro: nao e possivel indicar uma data a partir de %s "
+               "(verifique a data/hora do computador).\n", texto);
         return 0;
     }
 
@@ -260,8 +294,14 @@ int lerDataHora(const char *pergunta, time_t minimo, time_t maximo, time_t *resu
    Se o instante for invalido, escreve "--". */
 void formatarDia(time_t instante, char texto[], int tamanho)
 {
-    struct tm *data = localtime(&instante);
+    struct tm *data = NULL;
 
+    /* sem onde escrever nao ha nada a fazer */
+    if (texto == NULL || tamanho <= 0) {
+        return;
+    }
+
+    data = localtime(&instante);
     /* localtime falha para instantes invalidos */
     if (data == NULL || strftime(texto, tamanho, FORMATO_DIA, data) == 0) {
         snprintf(texto, tamanho, "--");

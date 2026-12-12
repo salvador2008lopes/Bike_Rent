@@ -1,9 +1,50 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
 #include <time.h>
 #include "../include/constantes.h"
 #include "../include/ficheiros.h"
 #include "../include/utils.h"
+
+/* Devolve 1 se a linha so tiver espacos (ou estiver vazia), 0 caso contrario */
+static int linhaEmBranco(const char *linha)
+{
+    int i = 0;
+
+    /* percorre a linha ate encontrar um caracter que nao seja espaco */
+    for (i = 0; linha[i] != '\0'; i++) {
+        /* encontrou texto: a linha nao esta em branco */
+        if (!isspace((unsigned char) linha[i])) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* Le uma linha de um ficheiro de texto para 'linha' (com fgets).
+   Se a linha do ficheiro for maior do que o vetor, descarta o resto ate ao fim da
+   linha e devolve -1 (linha demasiado comprida), para o resto nao ser lido como se
+   fosse outra linha. Devolve 1 se leu uma linha inteira e 0 no fim do ficheiro. */
+static int lerLinhaFicheiro(FILE *f, char linha[], int tamanho)
+{
+    int c = 0;
+
+    /* fim do ficheiro: nao ha mais linhas */
+    if (fgets(linha, tamanho, f) == NULL) {
+        return 0;
+    }
+
+    /* sem '\n' e sem ter chegado ao fim do ficheiro: a linha nao coube toda */
+    if (strchr(linha, '\n') == NULL && !feof(f)) {
+        /* le e deita fora o resto da linha */
+        do {
+            c = fgetc(f);
+        } while (c != '\n' && c != EOF);
+        return -1;
+    }
+    return 1;
+}
 
 /* Funcionalidade 1: le a frota inicial do ficheiro de texto para o vetor frota.
    Formato de cada linha: <id>\t<tipo>\t<estado>
@@ -18,8 +59,10 @@ int lerBicicletasTxt(const char *nomeFicheiro, Bicicleta frota[], int *numBicicl
     char nome[TAM_TIPO] = "";
     int id = 0;
     char estado = ' ';
+    char resto = ' ';     /* serve para detetar texto a mais depois dos 3 campos */
     int tipo = TIPO_INVALIDO;
     int numLinha = 0;
+    int lida = 0;         /* resultado de lerLinhaFicheiro (1 = linha, -1 = comprida demais) */
     int ignoradas = 0;    /* bicicletas validas que nao couberam (excedem CAPACIDADE_MAX) */
     time_t agora = time(NULL);   /* instante da instalacao */
 
@@ -37,11 +80,18 @@ int lerBicicletasTxt(const char *nomeFicheiro, Bicicleta frota[], int *numBicicl
     }
 
     /* le o ficheiro linha a linha */
-    while (fgets(linha, TAM_LINHA, f) != NULL) {
+    while ((lida = lerLinhaFicheiro(f, linha, TAM_LINHA)) != 0) {
         numLinha++;
 
-        /* ignora o cabecalho (<id> <tipo> <estado>) e linhas vazias ou mal formadas */
-        if (linha[0] == '<' || sscanf(linha, "%d %9s %c", &id, nome, &estado) != 3) {
+        /* ignora o cabecalho (<id> <tipo> <estado>) e as linhas em branco */
+        if (lida == 1 && (linha[0] == INICIO_CABECALHO || linhaEmBranco(linha))) {
+            continue;
+        }
+
+        /* linha comprida demais, ou sem exatamente os 3 campos (o %9s nao deixa passar
+           do tamanho de nome, TAM_TIPO - 1; o ultimo %c apanha texto a mais no fim) */
+        if (lida < 0 || sscanf(linha, "%d %9s %c %c", &id, nome, &estado, &resto) != CAMPOS_BICICLETA) {
+            printf("Aviso: linha %d mal formada, foi ignorada.\n", numLinha);
             continue;
         }
 
@@ -104,8 +154,10 @@ int lerTarifarioTxt(const char *nomeFicheiro, Tarifa tarifario[])
     char nome[TAM_TIPO] = "";
     float precoHora = 0.0f;
     float precoDia = 0.0f;
+    char resto = ' ';     /* serve para detetar texto a mais depois dos 3 campos */
     int tipo = TIPO_INVALIDO;
     int numLinha = 0;
+    int lida = 0;         /* resultado de lerLinhaFicheiro (1 = linha, -1 = comprida demais) */
     int i = 0;
 
     /* valida os parametros recebidos */
@@ -127,11 +179,19 @@ int lerTarifarioTxt(const char *nomeFicheiro, Tarifa tarifario[])
     }
 
     /* le o ficheiro linha a linha */
-    while (fgets(linha, TAM_LINHA, f) != NULL) {
+    while ((lida = lerLinhaFicheiro(f, linha, TAM_LINHA)) != 0) {
         numLinha++;
 
-        /* ignora o cabecalho e linhas vazias ou mal formadas */
-        if (linha[0] == '<' || sscanf(linha, "%9s %f %f", nome, &precoHora, &precoDia) != 3) {
+        /* ignora o cabecalho (<tipo> <precoHora> <precoDia>) e as linhas em branco */
+        if (lida == 1 && (linha[0] == INICIO_CABECALHO || linhaEmBranco(linha))) {
+            continue;
+        }
+
+        /* linha comprida demais, ou sem exatamente os 3 campos (ex.: preco escrito com
+           virgula); o %c apanha texto a mais no fim da linha */
+        if (lida < 0 ||
+            sscanf(linha, "%9s %f %f %c", nome, &precoHora, &precoDia, &resto) != CAMPOS_TARIFA) {
+            printf("Aviso: linha %d do tarifario mal formada, foi ignorada.\n", numLinha);
             continue;
         }
 
@@ -418,6 +478,32 @@ int lerAlugueresBin(const char *nomeFicheiro, ListaAlugueres *lista)
     lista->num = num;
     lista->capacidade = num;
     return 1;
+}
+
+/* ===================== Gravar todos os dados (funcionalidade 17) ===================== */
+
+/* Grava a frota, o tarifario e os alugueres nos tres ficheiros binarios.
+   Tenta gravar os tres mesmo que um falhe (para perder o minimo possivel).
+   Devolve 1 se os tres ficaram gravados, 0 se algum falhou. */
+int gravarDados(Bicicleta frota[], int numBicicletas, Tarifa tarifario[],
+                const ListaAlugueres *lista)
+{
+    int ok = 1;
+
+    /* cada gravacao e feita sempre; o resultado de cada uma so baixa o ok */
+    if (!gravarBicicletasBin(FICH_BICICLETAS_BIN, frota, numBicicletas)) {
+        ok = 0;
+    }
+    /* o tarifario nao muda durante a utilizacao, mas grava-se na mesma para o caso
+       de o ficheiro ter sido apagado ou estragado entretanto */
+    if (!gravarTarifarioBin(FICH_TARIFARIO_BIN, tarifario)) {
+        ok = 0;
+    }
+    /* os alugueres (em curso, terminados e cancelados) */
+    if (!gravarAlugueresBin(FICH_ALUGUERES_BIN, lista)) {
+        ok = 0;
+    }
+    return ok;
 }
 
 /* ===================== Gravar listagens em .txt (funcionalidade 16) ===================== */

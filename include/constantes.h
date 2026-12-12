@@ -45,6 +45,7 @@
 #define PRIMEIRO_ALUGUER 1   /* numero dado ao primeiro aluguer */
 #define BLOCO_ALUGUERES 10   /* quantas posicoes o vetor de alugueres cresce de cada vez */
 #define NAO_ENCONTRADO -1    /* indice devolvido quando uma procura falha */
+#define FALHA_MEMORIA -1     /* devolvido por criarAlugueresEmFalta quando falta memoria */
 #define SEM_DISPONIBILIDADE ((time_t) -1)   /* nao ha nenhuma bicicleta disponivel desse tipo */
 
 /* ---- Tempo e regra de precos ---- */
@@ -55,12 +56,15 @@
 #define HORAS_MINIMAS 1          /* qualquer aluguer paga pelo menos 1 hora */
 #define HORAS_MIN_DESCONTO 4     /* a partir de 4 h (e abaixo do LIMIAR_DIARIO) ha desconto */
 #define PERCENTAGEM_TOTAL 100.0f /* 100 %, para converter o desconto em fracao */
+#define CENTIMOS_POR_EURO 100    /* para arredondar os valores ao centimo */
+#define MEIO_CENTIMO 0.5         /* somado antes de cortar as casas decimais (arredonda) */
 
 /* ---- Conversao de datas (struct tm) ---- */
 #define ANO_BASE_TM 1900   /* tm_year conta os anos a partir de 1900 */
 #define MES_BASE_TM 1      /* tm_mon vai de 0 a 11; o utilizador escreve 1 a 12 */
 #define CAMPOS_DATA 5      /* dia, mes, ano, hora e minuto */
 #define CAMPOS_DIA 3       /* dia, mes e ano */
+#define BASE_DECIMAL 10    /* base usada pelo strtol para ler numeros escritos pelo utilizador */
 
 /* ---- Opcoes do menu principal ---- */
 #define OPCAO_SAIR 0
@@ -75,7 +79,8 @@
 #define OPCAO_TOTAL_FATURADO 9
 #define OPCAO_TIPO_MAIS_ALUGADO 10
 #define OPCAO_DURACAO_MEDIA 11
-#define OPCAO_MAX OPCAO_DURACAO_MEDIA   /* maior opcao valida (aumenta com novas funcionalidades) */
+#define OPCAO_GRAVAR 12
+#define OPCAO_MAX OPCAO_GRAVAR   /* maior opcao valida (aumenta com novas funcionalidades) */
 
 /* ---- Submenus ---- */
 #define OPCAO_VOLTAR 0          /* 0 = voltar ao menu anterior sem fazer nada */
@@ -99,6 +104,11 @@
 #define EXTENSAO_TXT ".txt"     /* extensao acrescentada ao nome se o utilizador nao a escrever */
 #define CARACTERES_PROIBIDOS "/\\:*?\"<>|"   /* nao aceites no nome (pastas e caracteres
                                                    invalidos no Windows/Mac) */
+
+/* ---- Leitura dos ficheiros de instalacao (.txt) ---- */
+#define INICIO_CABECALHO '<'   /* a linha de cabecalho comeca por '<' (ex.: <id> <tipo> <estado>) */
+#define CAMPOS_BICICLETA 3     /* id, tipo e estado */
+#define CAMPOS_TARIFA 3        /* tipo, preco por hora e preco por dia */
 
 /* ---- Tamanhos de strings ---- */
 #define TAM_TIPO 10      /* maior nome de tipo e "ELETRICA"/"INFANTIL" (8) + '\0' */
