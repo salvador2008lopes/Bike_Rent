@@ -37,6 +37,19 @@ static int menuPrincipal(Bicicleta frota[], int numBicicletas)
     return lerInteiro("Opcao: ", OPCAO_SAIR, OPCAO_MAX);
 }
 
+/* Carrega o tarifario gravado na sessao anterior; se faltar ou estiver corrompido,
+   le-o outra vez do ficheiro de texto da instalacao.
+   Devolve 1 se os precos ficaram carregados, 0 caso contrario. */
+static int carregarTarifario(Tarifa tarifario[])
+{
+    /* o binario existe e e valido: nao e preciso mais nada */
+    if (lerTarifarioBin(FICH_TARIFARIO_BIN, tarifario)) {
+        return 1;
+    }
+    printf("Aviso: tarifario gravado em falta ou invalido; a ler %s.\n", FICH_TARIFARIO_TXT);
+    return lerTarifarioTxt(FICH_TARIFARIO_TXT, tarifario);
+}
+
 int main(void)
 {
     Bicicleta *frota = NULL;          /* vetor dinamico com a frota (ate CAPACIDADE_MAX) */
@@ -57,10 +70,11 @@ int main(void)
     }
 
     /* Funcionalidade 3: se houver dados da sessao anterior, usa-os.
-       So os dois binarios juntos garantem um estado coerente; se faltar
-       algum (ou estiver corrompido), faz-se a instalacao a partir dos .txt. */
+       Se a frota gravada faltar (ou estiver corrompida), faz-se a instalacao a
+       partir dos .txt. Se so faltar o tarifario, basta rele-lo do .txt (os precos
+       nao mudam durante a utilizacao): assim nao se perdem os alugueres. */
     if (lerBicicletasBin(FICH_BICICLETAS_BIN, frota, &numBicicletas) &&
-        lerTarifarioBin(FICH_TARIFARIO_BIN, tarifario)) {
+        carregarTarifario(tarifario)) {
         printf("Dados da sessao anterior carregados.\n");
         /* se o ficheiro de alugueres faltar ou estiver corrompido, a lista fica vazia */
         lerAlugueresBin(FICH_ALUGUERES_BIN, &alugueres);

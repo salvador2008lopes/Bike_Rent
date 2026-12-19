@@ -108,8 +108,9 @@ int lerInteiro(const char *pergunta, int min, int max)
 
         errno = 0;
         valor = strtol(linha, &fim, BASE_DECIMAL);
-        /* depois do numero so pode haver espacos (ou o '\n') */
-        while (isspace((unsigned char) *fim)) {
+        /* depois do numero so pode haver espacos (ou o '\n'). Se o strtol nao leu nenhum
+           numero (fim == linha, ex.: so Enter), nao avanca, para a linha ser recusada */
+        while (fim != linha && isspace((unsigned char) *fim)) {
             fim++;
         }
 
